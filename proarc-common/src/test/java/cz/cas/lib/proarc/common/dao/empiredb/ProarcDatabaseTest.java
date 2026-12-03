@@ -17,6 +17,10 @@
 package cz.cas.lib.proarc.common.dao.empiredb;
 
 import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Savepoint;
+import java.sql.Statement;
 import org.apache.empire.db.DBCmdType;
 import org.apache.empire.db.DBDatabase;
 import org.apache.empire.db.DBDatabaseDriver;
@@ -33,6 +37,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  *
@@ -141,7 +146,7 @@ public class ProarcDatabaseTest {
         schema.init(emireCfg);
         try (Connection conn = emireCfg.getConnection();
                 java.sql.Statement statement = conn.createStatement()) {
-            assertEquals(23, ProarcDatabase.schemaExists(schema, conn));
+            assertEquals(ProarcDatabase.VERSION, ProarcDatabase.schemaExists(schema, conn));
             try (java.sql.ResultSet result = statement.executeQuery(
                     "SELECT CHECK_BATCH_FUNCTION, PREPARE_BATCH_FUNCTION, SYS_ADMIN_FUNCTION FROM PROARC_USERS")) {
                 assertTrue(result.next());
@@ -157,6 +162,119 @@ public class ProarcDatabaseTest {
                 assertFalse(result.getBoolean(1));
                 assertFalse(result.wasNull());
             }
+        }
+    }
+
+    @Test
+    public void testWorkflowTablesOnFreshDatabase() throws Exception {
+        dropSchema(schema);
+        schema.init(emireCfg);
+        try (Connection conn = emireCfg.getConnection()) {
+            verifyWorkflowTables(conn);
+        }
+    }
+
+    @Test
+    public void testUpgradeFromVersion23PreservesDataAndCreatesWorkflowTables() throws Exception {
+        dropSchema(schema);
+        new ProarcDatabaseV23().init(emireCfg);
+        try (Connection conn = emireCfg.getConnection(); Statement statement = conn.createStatement()) {
+            assertEquals(23, ProarcDatabase.schemaExists(schema, conn));
+            statement.executeUpdate("INSERT INTO PROARC_USERS (USERNAME, SURNAME, HOME) "
+                    + "VALUES ('existing', 'Existing', 'existing')");
+            statement.executeUpdate("INSERT INTO PROARC_GROUPS (NAME, TITLE) VALUES ('existing', 'Existing group')");
+            statement.executeUpdate("INSERT INTO PROARC_WF_JOB (PROFILE_NAME, STATE, PRIORITY, LABEL, CREATED) "
+                    + "VALUES ('existing', 'OPEN', 1, 'Existing job', CURRENT_TIMESTAMP)");
+            conn.commit();
+        }
+        schema.init(emireCfg);
+        // Reopening an upgraded database must not attempt to create the tables again.
+        schema.init(emireCfg);
+        try (Connection conn = emireCfg.getConnection(); Statement statement = conn.createStatement()) {
+            assertEquals(24, ProarcDatabase.schemaExists(schema, conn));
+            assertCount(statement, "SELECT COUNT(*) FROM PROARC_USERS WHERE USERNAME = 'existing'", 1);
+            assertCount(statement, "SELECT COUNT(*) FROM PROARC_GROUPS WHERE NAME = 'existing'", 1);
+            assertCount(statement, "SELECT COUNT(*) FROM PROARC_WF_JOB WHERE LABEL = 'Existing job'", 1);
+            verifyWorkflowTables(conn);
+        }
+    }
+
+    private void verifyWorkflowTables(Connection conn) throws Exception {
+        try (Statement statement = conn.createStatement()) {
+            statement.executeUpdate("INSERT INTO PROARC_USERS (USERID, USERNAME, SURNAME, HOME) "
+                    + "VALUES (101, 'first', 'First', 'first'), (102, 'second', 'Second', 'second')");
+            statement.executeUpdate("INSERT INTO PROARC_WF_JOB (ID, PROFILE_NAME, STATE, PRIORITY, LABEL, CREATED) "
+                    + "VALUES (101, 'test', 'OPEN', 1, 'First job', CURRENT_TIMESTAMP), "
+                    + "(102, 'test', 'OPEN', 1, 'Second job', CURRENT_TIMESTAMP)");
+            statement.executeUpdate("INSERT INTO PROARC_WF_USERGROUP (ID, LABEL, HINT, NOTE) "
+                    + "VALUES (101, 'First group', 'Help', 'Note'), (102, 'Second group', NULL, NULL)");
+            statement.executeUpdate("INSERT INTO PROARC_WF_USERGROUP_MEMBER (GROUP_ID, USER_ID) "
+                    + "VALUES (101, 101), (101, 102), (102, 101)");
+            statement.executeUpdate("INSERT INTO PROARC_WF_LABEL (ID, LABEL, COLOR) "
+                    + "VALUES (101, 'First label', '#FF0000'), (102, 'Second label', '#00FF00')");
+            statement.executeUpdate("INSERT INTO PROARC_WF_JOB_LABEL (JOB_ID, LABEL_ID) "
+                    + "VALUES (101, 101), (101, 102), (102, 101)");
+            assertCount(statement, "SELECT COUNT(*) FROM PROARC_WF_USERGROUP_MEMBER WHERE USER_ID = 101", 2);
+            assertCount(statement, "SELECT COUNT(*) FROM PROARC_WF_JOB_LABEL WHERE JOB_ID = 101", 2);
+            assertCount(statement, "SELECT COUNT(*) FROM PROARC_WF_JOB_LABEL WHERE LABEL_ID = 101", 2);
+            assertCount(statement, "SELECT COUNT(*) FROM PROARC_WF_USERGROUP "
+                    + "WHERE CREATED IS NOT NULL AND TIMESTAMP IS NOT NULL", 2);
+            assertCount(statement, "SELECT COUNT(*) FROM PROARC_WF_LABEL "
+                    + "WHERE CREATED IS NOT NULL AND TIMESTAMP IS NOT NULL", 2);
+            // Deliberately insert messages out of order, including equal creation times.
+            statement.executeUpdate("INSERT INTO PROARC_WF_CONVERSATION (ID, CREATED, COMMENT, JOB_ID, USER_ID) "
+                    + "VALUES (103, '2026-12-03 12:00:00', 'Newest', 101, 102), "
+                    + "(102, '2026-12-03 11:00:00', 'Second', 101, 102), "
+                    + "(101, '2026-12-03 11:00:00', 'First', 101, 101)");
+            try (ResultSet result = statement.executeQuery(
+                    "SELECT ID FROM PROARC_WF_CONVERSATION WHERE JOB_ID = 101 ORDER BY CREATED ASC, ID ASC")) {
+                for (int id = 101; id <= 103; id++) {
+                    assertTrue(result.next());
+                    assertEquals(id, result.getInt(1));
+                }
+                assertFalse(result.next());
+            }
+            statement.executeUpdate("INSERT INTO PROARC_NOTIFICATION (LABEL, JOB_ID, USER_ID, CONVERSATION_ID) "
+                    + "VALUES ('New message', 101, 101, 103), ('New message', 101, 102, 103)");
+            assertCount(statement, "SELECT COUNT(*) FROM PROARC_NOTIFICATION "
+                    + "WHERE STATE = 'UNREAD' AND TIMESTAMP IS NOT NULL", 2);
+            statement.executeUpdate("UPDATE PROARC_NOTIFICATION SET STATE = 'READ' WHERE USER_ID = 101");
+            assertCount(statement, "SELECT COUNT(*) FROM PROARC_NOTIFICATION WHERE USER_ID = 101 AND STATE = 'UNREAD'", 0);
+            assertCount(statement, "SELECT COUNT(*) FROM PROARC_NOTIFICATION WHERE USER_ID = 102 AND STATE = 'UNREAD'", 1);
+            assertRejected(conn, "INSERT INTO PROARC_WF_USERGROUP_MEMBER VALUES (101, 101)");
+            assertRejected(conn, "INSERT INTO PROARC_WF_USERGROUP_MEMBER VALUES (999, 101)");
+            assertRejected(conn, "INSERT INTO PROARC_WF_USERGROUP_MEMBER VALUES (101, 999)");
+            assertRejected(conn, "INSERT INTO PROARC_WF_JOB_LABEL VALUES (101, 101)");
+            assertRejected(conn, "INSERT INTO PROARC_WF_JOB_LABEL VALUES (999, 101)");
+            assertRejected(conn, "INSERT INTO PROARC_WF_JOB_LABEL VALUES (101, 999)");
+            assertRejected(conn, "INSERT INTO PROARC_WF_CONVERSATION (COMMENT, JOB_ID, USER_ID) VALUES ('Invalid', 999, 101)");
+            assertRejected(conn, "INSERT INTO PROARC_WF_CONVERSATION (COMMENT, JOB_ID, USER_ID) VALUES ('Invalid', 101, 999)");
+            assertRejected(conn, "INSERT INTO PROARC_NOTIFICATION (LABEL, JOB_ID, USER_ID, CONVERSATION_ID) "
+                    + "VALUES ('Duplicate', 101, 101, 103)");
+            assertRejected(conn, "INSERT INTO PROARC_NOTIFICATION (LABEL, JOB_ID, USER_ID, CONVERSATION_ID) "
+                    + "VALUES ('Invalid', 999, 101, 101)");
+            assertRejected(conn, "INSERT INTO PROARC_NOTIFICATION (LABEL, JOB_ID, USER_ID, CONVERSATION_ID) "
+                    + "VALUES ('Invalid', 101, 999, 101)");
+            assertRejected(conn, "INSERT INTO PROARC_NOTIFICATION (LABEL, JOB_ID, USER_ID, CONVERSATION_ID) "
+                    + "VALUES ('Invalid', 101, 101, 999)");
+        }
+        conn.rollback();
+    }
+
+    private void assertCount(Statement statement, String query, int expected) throws SQLException {
+        try (ResultSet result = statement.executeQuery(query)) {
+            assertTrue(result.next());
+            assertEquals(expected, result.getInt(1));
+        }
+    }
+
+    private void assertRejected(Connection conn, String sql) throws SQLException {
+        Savepoint savepoint = conn.setSavepoint();
+        try (Statement statement = conn.createStatement()) {
+            assertThrows(SQLException.class, () -> statement.executeUpdate(sql));
+        } finally {
+            conn.rollback(savepoint);
+            conn.releaseSavepoint(savepoint);
         }
     }
 
