@@ -18,6 +18,7 @@ package cz.cas.lib.proarc.common.dao.empiredb;
 
 import cz.cas.lib.proarc.common.dao.BatchItem;
 import cz.cas.lib.proarc.common.dao.empiredb.EmpireUtils.EnhancedDBTable;
+import cz.cas.lib.proarc.common.notification.Notification;
 import cz.cas.lib.proarc.common.workflow.model.Job;
 import cz.cas.lib.proarc.common.workflow.model.MaterialType;
 import cz.cas.lib.proarc.common.workflow.model.Task;
@@ -722,8 +723,6 @@ public class ProarcDatabase extends DBDatabase {
 
         private static final long serialVersionUID = 1L;
 
-        public enum State { UNREAD, READ }
-
         public final DBTableColumn id;
         /** Creation time, not an optimistic lock: reading must preserve notification order. */
         public final DBTableColumn timestamp;
@@ -737,8 +736,8 @@ public class ProarcDatabase extends DBDatabase {
             super("PROARC_NOTIFICATION", db);
             id = addSequenceColumn("ID");
             timestamp = addColumn("TIMESTAMP", DataType.DATETIME, 0, true, SYSDATE);
-            state = addColumn("STATE", DataType.TEXT, 20, true, State.UNREAD.name());
-            state.setOptions(toOptions(State.values()));
+            state = addColumn("STATE", DataType.TEXT, 20, true, Notification.State.UNREAD.name());
+            state.setOptions(toOptions(Notification.State.values()));
             state.setBeanPropertyName("stateAsString");
             label = addColumn("LABEL", DataType.CLOB, 0, true);
             jobId = addColumn("JOB_ID", DataType.INTEGER, 0, true);

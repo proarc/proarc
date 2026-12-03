@@ -338,6 +338,15 @@ public class EmpireWorkflowJobDao extends EmpireDao implements WorkflowJobDao {
         }
         Connection c = getConnection();
         DBCommand cmd = db.createCommand();
+        cmd.where(db.tableNotification.jobId.is(jobId));
+        db.executeDelete(db.tableNotification, cmd, c);
+        cmd = db.createCommand();
+        cmd.where(db.tableWorkflowConversation.jobId.is(jobId));
+        db.executeDelete(db.tableWorkflowConversation, cmd, c);
+        cmd = db.createCommand();
+        cmd.where(db.tableWorkflowJobLabel.jobId.is(jobId));
+        db.executeDelete(db.tableWorkflowJobLabel, cmd, c);
+        cmd = db.createCommand();
         cmd.where(db.tableWorkflowJob.id.is(jobId));
         db.executeDelete(db.tableWorkflowJob, cmd, c);
     }
