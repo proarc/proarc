@@ -131,6 +131,31 @@ public class AppConfigurationTest {
     }
 
     @Test
+    public void testReloadOfRunningInstance() throws Exception {
+        Properties props = new Properties();
+        props.put(TEST_PROPERTY_NAME, "before");
+        props.put(TEST_DEFAULT_PROPERTY_NAME, "userOverride");
+        createConfigFile(props, proarcCfg);
+
+        // ONE instance, as in the running application
+        AppConfiguration pconfig = factory.create(createEnvironment());
+        Configuration config = pconfig.getConfiguration();
+        assertEquals("before", config.getString(TEST_PROPERTY_NAME));
+
+        props.put(TEST_PROPERTY_NAME, "after");
+        createConfigFile(props, proarcCfg);
+
+        long deadline = System.currentTimeMillis() + 15000;
+        while (System.currentTimeMillis() < deadline && !"after".equals(config.getString(TEST_PROPERTY_NAME))) {
+            Thread.sleep(250);
+        }
+        assertEquals("after", config.getString(TEST_PROPERTY_NAME));
+        // priority of the sources must stay: user cfg overrides bundled defaults
+        assertEquals("userOverride", config.getString(TEST_DEFAULT_PROPERTY_NAME));
+        assertEquals(confHome.toString(), config.getString(AppConfiguration.PROPERTY_APP_HOME));
+    }
+
+    @Test
     public void testOverrideProperty() throws Exception {
         // init proarc.cfg
         Properties props = new Properties();
