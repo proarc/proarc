@@ -45,9 +45,10 @@ class BagitExportTest {
     }
 
     @Test
-    void retainsLegacyScriptSelectionAndAllowsExplicitJavaOverride() throws Exception {
+    void allowsExplicitScriptSelectionAndJavaOverride() throws Exception {
         Path script = temp.resolve("missing.sh");
-        AppConfiguration config = configuration(Map.of(AppConfiguration.EXPORT_BAGIT_SCRIPT_PATH, script.toString()));
+        AppConfiguration config = configuration(Map.of(AppConfiguration.EXPORT_BAGIT_MODE, "script",
+                AppConfiguration.EXPORT_BAGIT_SCRIPT_PATH, script.toString()));
         assertEquals("script", config.getBagitMode());
         Path root = Files.createDirectory(temp.resolve("export"));
         Files.writeString(root.resolve("original"), "keep");
