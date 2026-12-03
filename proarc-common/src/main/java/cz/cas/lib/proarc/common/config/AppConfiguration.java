@@ -42,8 +42,10 @@ import java.io.PrintWriter;
 import java.io.Reader;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
@@ -56,6 +58,10 @@ import org.apache.commons.configuration2.builder.fluent.Parameters;
 import org.apache.commons.configuration2.convert.DefaultListDelimiterHandler;
 import org.apache.commons.configuration2.ex.ConfigurationException;
 import org.apache.commons.configuration2.reloading.PeriodicReloadingTrigger;
+import org.apache.commons.configuration2.reloading.ReloadingController;
+import org.apache.commons.configuration2.reloading.ReloadingEvent;
+import org.apache.commons.configuration2.sync.LockMode;
+import org.apache.commons.configuration2.sync.ReadWriteSynchronizer;
 import org.apache.commons.configuration2.tree.OverrideCombiner;
 
 import static cz.cas.lib.proarc.common.process.imports.ImportProfile.GENERATE_PDFA_PROCESSOR;
@@ -389,12 +395,12 @@ public final class AppConfiguration {
     private void buildConfiguration(CombinedConfiguration cc, File cfgFile) {
         try {
             cc.setNodeCombiner(new OverrideCombiner());
+            cc.setSynchronizer(new ReadWriteSynchronizer());
 
             // envConfig contains interpolated properties
             PropertiesConfiguration envConfig = new PropertiesConfiguration();
             envConfig.setListDelimiterHandler(new DefaultListDelimiterHandler(','));
             envConfig.addProperty(PROPERTY_APP_HOME, configHome.getPath());
-            cc.addConfiguration(envConfig);
 
             // external configuration editable by users; UTF-8 expected
             Parameters parameters = new Parameters();
@@ -403,35 +409,85 @@ public final class AppConfiguration {
                             .configure(parameters.fileBased().setFile(cfgFile).setEncoding("UTF-8")
                                     .setListDelimiterHandler(new DefaultListDelimiterHandler(',')));
 
+            List<PropertiesConfiguration> defaultConfigs = readDefaultConfigurations();
+
+            // The order of sources is the priority (OverrideCombiner): env, user proarc.cfg, bundled defaults.
+            composeConfiguration(cc, envConfig, builder.getConfiguration(), defaultConfigs);
+
+            // Reload: the builder returns a NEW instance after a change of the file, but the instance
+            // added to the CombinedConfiguration is never replaced automatically. Replace it here.
+            ReloadingController controller = builder.getReloadingController();
+            controller.addEventListener(ReloadingEvent.ANY, event -> {
+                try {
+                    builder.resetResult();
+                    PropertiesConfiguration fresh = builder.getConfiguration();
+                    cc.lock(LockMode.WRITE);
+                    try {
+                        composeConfiguration(cc, envConfig, fresh, defaultConfigs);
+                    } finally {
+                        cc.unlock(LockMode.WRITE);
+                    }
+                    controller.resetReloadingState();
+                    LOG.log(Level.INFO, "Configuration reloaded: {0}", cfgFile);
+                } catch (Throwable ex) {
+                    // keep the previous values; e.g. a half-written or unparsable file
+                    LOG.log(Level.WARNING, "Configuration reload failed, keeping previous values: " + cfgFile, ex);
+                }
+            });
+
             // auto reload every 5 seconds
             PeriodicReloadingTrigger trigger =
-                    new PeriodicReloadingTrigger(builder.getReloadingController(), null, 5, TimeUnit.SECONDS);
+                    new PeriodicReloadingTrigger(controller, null, 5, TimeUnit.SECONDS);
             trigger.start();
-
-            PropertiesConfiguration userConfig = builder.getConfiguration();
-            cc.addConfiguration(userConfig);
-
-            try {
-                // bundled default configurations
-                Enumeration<URL> resources = AppConfiguration.class.getClassLoader()
-                        .getResources(DEFAULT_PROPERTIES_RESOURCE);
-                while (resources.hasMoreElements()) {
-                    URL resource = resources.nextElement();
-                    LOG.log(Level.FINE, "classpath config: {0}", resource);
-                    PropertiesConfiguration defaults = new PropertiesConfiguration();
-                    defaults.setListDelimiterHandler(new DefaultListDelimiterHandler(','));
-
-                    try (Reader reader = new InputStreamReader(resource.openStream(), StandardCharsets.UTF_8)) {
-                        defaults.read(reader);
-                    }
-                    cc.addConfiguration(defaults);
-                }
-            } catch (IOException ex) {
-                LOG.log(Level.SEVERE, null, ex);
-            }
         } catch (ConfigurationException ex) {
             LOG.log(Level.SEVERE, null, ex);
         }
+    }
+
+    /**
+     * Replaces all sources of {@code cc} with the given ones in the order of priority.
+     */
+    private static void composeConfiguration(CombinedConfiguration cc, Configuration envConfig,
+            Configuration userConfig, List<PropertiesConfiguration> defaultConfigs) {
+
+        cc.lock(LockMode.WRITE);
+        try {
+            for (Configuration old : new ArrayList<>(cc.getConfigurations())) {
+                cc.removeConfiguration(old);
+            }
+            cc.addConfiguration(envConfig);
+            cc.addConfiguration(userConfig);
+            for (PropertiesConfiguration defaults : defaultConfigs) {
+                cc.addConfiguration(defaults);
+            }
+        } finally {
+            cc.unlock(LockMode.WRITE);
+        }
+    }
+
+    /**
+     * Reads bundled default configurations.
+     */
+    private static List<PropertiesConfiguration> readDefaultConfigurations() throws ConfigurationException {
+        List<PropertiesConfiguration> result = new ArrayList<>();
+        try {
+            Enumeration<URL> resources = AppConfiguration.class.getClassLoader()
+                    .getResources(DEFAULT_PROPERTIES_RESOURCE);
+            while (resources.hasMoreElements()) {
+                URL resource = resources.nextElement();
+                LOG.log(Level.FINE, "classpath config: {0}", resource);
+                PropertiesConfiguration defaults = new PropertiesConfiguration();
+                defaults.setListDelimiterHandler(new DefaultListDelimiterHandler(','));
+
+                try (Reader reader = new InputStreamReader(resource.openStream(), StandardCharsets.UTF_8)) {
+                    defaults.read(reader);
+                }
+                result.add(defaults);
+            }
+        } catch (IOException ex) {
+            LOG.log(Level.SEVERE, null, ex);
+        }
+        return result;
     }
 
     /**
