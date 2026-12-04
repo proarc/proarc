@@ -92,7 +92,7 @@ public class ModsRules {
     private static final Set<String> SPECIAL_PAGE_PART_TYPES = new HashSet<>(Arrays.asList(
             "imgDisc", "manuscriptNotes", "calibrationTable", "fragmentsOfBookbinding", "scaleReference"));
     public static final Set<String> MONOGRAPH_PAGE_PART_TYPES = pagePartTypes(
-            "appendix", "frontispiece", "impressum", "edge", "imprimatur");
+            "appendix", "frontispiece", "impressum", "edge", "imprimatur", "booklet");
     public static final Set<String> PERIODICAL_PAGE_PART_TYPES = pagePartTypes();
 
     public static boolean isPageTypeRequired(String modelId) {

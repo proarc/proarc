@@ -57,9 +57,17 @@ public class ModsRulesTest {
                 "Jacket", "abstract", "anotation", "audio", "bibliographicalPortrait", "booklet", "case",
                 "editorial", "interview", "listOfSupplements", "mainArticle", "news", "obituary", "other",
                 "review", "unknown")) {
-            assertFalse(ModsRules.MONOGRAPH_PAGE_PART_TYPES.contains(pageType), pageType);
             assertFalse(ModsRules.PERIODICAL_PAGE_PART_TYPES.contains(pageType), pageType);
         }
+
+        // booklet is acceptable monograph value - sound recording with ndk monograph supplement
+        for (String pageType : Set.of(
+                "Jacket", "abstract", "anotation", "audio", "bibliographicalPortrait", "case",
+                "editorial", "interview", "listOfSupplements", "mainArticle", "news", "obituary", "other",
+                "review", "unknown")) {
+            assertFalse(ModsRules.MONOGRAPH_PAGE_PART_TYPES.contains(pageType), pageType);
+        }
+
         assertTrue(ModsRules.MONOGRAPH_PAGE_PART_TYPES.contains("jacket"));
         assertTrue(ModsRules.PERIODICAL_PAGE_PART_TYPES.contains("jacket"));
     }
