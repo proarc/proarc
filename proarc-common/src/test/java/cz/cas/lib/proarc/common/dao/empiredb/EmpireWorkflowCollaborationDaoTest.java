@@ -21,6 +21,7 @@ import cz.cas.lib.proarc.common.notification.Notification;
 import cz.cas.lib.proarc.common.workflow.model.WorkflowConversation;
 import cz.cas.lib.proarc.common.workflow.model.WorkflowLabel;
 import cz.cas.lib.proarc.common.workflow.model.WorkflowUserGroup;
+import cz.cas.lib.proarc.common.workflow.WorkflowCollaborationManager;
 import java.math.BigDecimal;
 import java.sql.Statement;
 import java.sql.Timestamp;
@@ -309,6 +310,57 @@ public class EmpireWorkflowCollaborationDaoTest {
         group.setNote("Note");
         groups.update(group);
         return group;
+    }
+
+    @Test
+    public void managerCommitsMessagesNotificationsAndSingleGroupAssignments() {
+        WorkflowCollaborationManager manager = new WorkflowCollaborationManager(factory);
+        WorkflowUserGroup first = manager.saveGroup(null, null, "First group", null, null);
+        WorkflowUserGroup second = manager.saveGroup(null, null, "Second group", null, null);
+        assertEquals(List.of(1), manager.changeMember(first.getId(), 1, true));
+        assertEquals(1, manager.findGroups(null, 1).size());
+        assertTrue(manager.changeMember(first.getId(), 1, false).isEmpty());
+        var job = manager.assignJobGroup(JOB, first.getId(), factoryJob(JOB).getTimestamp());
+        manager.assignJobGroup(OTHER_JOB, first.getId(), factoryJob(OTHER_JOB).getTimestamp());
+        assertEquals(2, manager.findGroupJobs(first.getId()).size());
+        assertEquals(first.getId(), factoryJob(JOB).getGroupId());
+        var ordinaryEdit = factoryJob(JOB);
+        ordinaryEdit.setGroupId(null);
+        ordinaryEdit.setNote("Ordinary edit preserves group assignment");
+        EmpireWorkflowJobDao jobDao = factory.createWorkflowJobDao();
+        jobDao.setTransaction(tx);
+        jobDao.update(ordinaryEdit);
+        tx.commit();
+        assertEquals(first.getId(), factoryJob(JOB).getGroupId());
+        job = factoryJob(JOB);
+        assertThrows(ConcurrentModificationException.class,
+                () -> manager.assignJobGroup(JOB, second.getId(), new Timestamp(0)));
+        job = manager.assignJobGroup(JOB, second.getId(), job.getTimestamp());
+        assertEquals(1, manager.findGroupJobs(first.getId()).size());
+        assertEquals(1, manager.findGroupJobs(second.getId()).size());
+        manager.assignJobGroup(JOB, null, job.getTimestamp());
+        assertNull(factoryJob(JOB).getGroupId());
+        manager.deleteGroup(first.getId());
+        assertNotNull(factoryJob(OTHER_JOB));
+        assertNull(factoryJob(OTHER_JOB).getGroupId());
+
+        WorkflowLabel label = manager.saveLabel(null, null, "Shared", "Help", "#AABBCC");
+        assertEquals(1, manager.changeJobLabel(JOB, label.getId(), true).size());
+        assertEquals(1, manager.findJobLabels(JOB).size());
+        assertTrue(manager.changeJobLabel(JOB, label.getId(), false).isEmpty());
+        manager.deleteLabel(label.getId());
+        assertTrue(manager.findLabels(null).isEmpty());
+        WorkflowConversation message = manager.appendComment(JOB, 1, "First via manager");
+        manager.appendComment(JOB, 2, "Reply via manager");
+        assertEquals(2, manager.findConversation(JOB).size());
+        assertEquals(message.getId(), manager.findConversation(JOB).get(0).getId());
+        assertEquals(1, manager.countUnread(1));
+        Notification notification = manager.findNotifications(1, null).get(0);
+        assertFalse(manager.markRead(notification.getId(), 2));
+        assertTrue(manager.markRead(notification.getId(), 1));
+        assertEquals(0, manager.countUnread(1));
+        assertThrows(RuntimeException.class, () -> manager.appendComment(JOB, 999, "Invalid author"));
+        assertEquals(2, manager.findConversation(JOB).size());
     }
 
     private WorkflowLabel label(String name) {

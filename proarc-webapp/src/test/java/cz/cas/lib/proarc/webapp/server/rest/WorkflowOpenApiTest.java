@@ -20,6 +20,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.introspect.BeanPropertyDefinition;
 import cz.cas.lib.proarc.common.object.DescriptionMetadata;
 import cz.cas.lib.proarc.common.storage.StringEditor.StringRecord;
+import cz.cas.lib.proarc.common.notification.Notification;
+import cz.cas.lib.proarc.common.workflow.model.Job;
+import cz.cas.lib.proarc.common.workflow.model.WorkflowConversation;
+import cz.cas.lib.proarc.common.workflow.model.WorkflowLabel;
+import cz.cas.lib.proarc.common.workflow.model.WorkflowUserGroup;
 import cz.cas.lib.proarc.common.workflow.model.JobView;
 import cz.cas.lib.proarc.common.workflow.model.MaterialView;
 import cz.cas.lib.proarc.common.workflow.model.TaskParameterView;
@@ -29,6 +34,8 @@ import cz.cas.lib.proarc.common.workflow.profile.WorkflowItemView;
 import cz.cas.lib.proarc.webapp.server.rest.v1.WorkflowResourceV1.TaskUpdate;
 import cz.cas.lib.proarc.webapp.server.rest.v1.WorkflowResourceV1.TasksUpdate;
 import cz.cas.lib.proarc.webapp.server.rest.v2.WorkflowResource;
+import cz.cas.lib.proarc.webapp.server.rest.v2.WorkflowCollaborationResource;
+import cz.cas.lib.proarc.webapp.server.rest.v2.NotificationResource;
 import jakarta.ws.rs.FormParam;
 import jakarta.ws.rs.HttpMethod;
 import jakarta.ws.rs.Path;
@@ -55,26 +62,33 @@ class WorkflowOpenApiTest {
     private final ObjectMapper mapper = new JacksonProvider().getContext(ProArcResponse.class);
 
     @Test
-    void allWorkflowOperationsMatchResourceReturnTypesAndParameters() throws Exception {
+    void allWorkflowAndNotificationOperationsMatchResourceReturnTypesAndParameters() throws Exception {
         JSONObject spec = loadSpec();
         JSONObject paths = spec.getJSONObject("paths");
         JSONObject schemas = spec.getJSONObject("components").getJSONObject("schemas");
         Set<String> documented = new HashSet<>();
         for (String path : paths.keySet()) {
-            if (path.equals("/workflow") || path.startsWith("/workflow/")) {
+            if (path.equals("/workflow") || path.startsWith("/workflow/")
+                    || path.equals("/notification") || path.startsWith("/notification/")) {
                 for (String verb : paths.getJSONObject(path).keySet()) {
                     documented.add(verb.toUpperCase() + " " + path);
                 }
             }
         }
         Set<String> implemented = new HashSet<>();
-        for (var method : WorkflowResource.class.getDeclaredMethods()) {
+        var resources = Map.of(WorkflowResource.class, "/workflow",
+                WorkflowCollaborationResource.class, "/workflow/collaboration",
+                NotificationResource.class, "/notification");
+        var methods = resources.keySet().stream()
+                .flatMap(resource -> Arrays.stream(resource.getDeclaredMethods())).toList();
+        for (var method : methods) {
             for (var annotation : method.getAnnotations()) {
                 HttpMethod httpMethod = annotation.annotationType().getAnnotation(HttpMethod.class);
                 if (httpMethod == null) {
                     continue;
                 }
-                String path = "/workflow" + (method.isAnnotationPresent(Path.class)
+                String basePath = resources.get(method.getDeclaringClass());
+                String path = basePath + (method.isAnnotationPresent(Path.class)
                         ? "/" + method.getAnnotation(Path.class).value() : "");
                 String operationName = httpMethod.value() + " " + path;
                 implemented.add(operationName);
@@ -130,18 +144,21 @@ class WorkflowOpenApiTest {
             }
         }
         assertEquals(implemented, documented);
-        assertEquals(16, implemented.size());
+        assertEquals(39, implemented.size());
     }
 
     @Test
     void workflowDtoPropertiesMatchJacksonMapping() throws Exception {
         JSONObject schemas = loadSpec().getJSONObject("components").getJSONObject("schemas");
-        Map<String, Class<?>> types = Map.of(
+        Map<String, Class<?>> types = new java.util.HashMap<>(Map.of(
                 "JobView", JobView.class, "TaskView", TaskView.class,
                 "MaterialView", MaterialView.class, "TaskParameterView", TaskParameterView.class,
                 "JobDefinitionView", JobDefinitionView.class, "WorkflowItemView", WorkflowItemView.class,
                 "TaskUpdate", TaskUpdate.class, "TasksUpdate", TasksUpdate.class,
-                "DescriptionMetadataObject", DescriptionMetadata.class, "StringRecord", StringRecord.class);
+                "DescriptionMetadataObject", DescriptionMetadata.class, "StringRecord", StringRecord.class));
+        types.putAll(Map.of("Job", Job.class, "WorkflowUserGroup", WorkflowUserGroup.class,
+                "WorkflowLabel", WorkflowLabel.class, "WorkflowConversation", WorkflowConversation.class,
+                "Notification", Notification.class));
         Set<String> differences = new HashSet<>();
         for (var entry : types.entrySet()) {
             Set<String> serialized = mapper.getSerializationConfig().introspect(mapper.constructType(entry.getValue()))

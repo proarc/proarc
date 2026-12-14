@@ -191,7 +191,7 @@ public class ProarcDatabaseTest {
         // Reopening an upgraded database must not attempt to create the tables again.
         schema.init(emireCfg);
         try (Connection conn = emireCfg.getConnection(); Statement statement = conn.createStatement()) {
-            assertEquals(24, ProarcDatabase.schemaExists(schema, conn));
+            assertEquals(ProarcDatabase.VERSION, ProarcDatabase.schemaExists(schema, conn));
             assertCount(statement, "SELECT COUNT(*) FROM PROARC_USERS WHERE USERNAME = 'existing'", 1);
             assertCount(statement, "SELECT COUNT(*) FROM PROARC_GROUPS WHERE NAME = 'existing'", 1);
             assertCount(statement, "SELECT COUNT(*) FROM PROARC_WF_JOB WHERE LABEL = 'Existing job'", 1);

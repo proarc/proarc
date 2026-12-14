@@ -42,7 +42,7 @@ import org.apache.empire.db.exceptions.QueryFailedException;
 import org.apache.empire.db.postgresql.DBDatabaseDriverPostgreSQL;
 
 /**
- * Database schema version 24. It adds workflow groups, labels, conversations and notifications.
+ * Database schema version 25. It assigns workflow jobs to workflow groups.
  *
  * <p><b>Warning:</b> declare sequence names the same way like PostgreSql
  * ({@code {tablename}_{column_name}_seq}).
@@ -54,7 +54,7 @@ public class ProarcDatabase extends DBDatabase {
     private static final long serialVersionUID = 1L;
     private static final Logger LOG = Logger.getLogger(ProarcDatabase.class.getName());
     /** the schema version */
-    public static final int VERSION = 24;
+    public static final int VERSION = 25;
 
     public final ProarcVersionTable tableProarcVersion = new ProarcVersionTable(this);
     public final BatchTable tableBatch = new BatchTable(this);
@@ -81,6 +81,7 @@ public class ProarcDatabase extends DBDatabase {
 
     // relations
     public final DBRelation relationWorkflowJob_ParentId_Fk;
+    public final DBRelation relationWorkflowJob_GroupId_Fk;
     public final DBRelation relationWorkflowMaterialInTask_MaterialId_Fk;
     public final DBRelation relationWorkflowMaterialInTask_TaskId_Fk;
 
@@ -395,6 +396,7 @@ public class ProarcDatabase extends DBDatabase {
         public final DBTableColumn created;
         public final DBTableColumn id;
         public final DBTableColumn parentId;
+        public final DBTableColumn groupId;
         public final DBTableColumn financed;
         public final DBTableColumn label;
         public final DBTableColumn note;
@@ -409,6 +411,7 @@ public class ProarcDatabase extends DBDatabase {
             super("PROARC_WF_JOB", db);
             id = addSequenceColumn("ID");
             parentId = addColumn("PARENT_ID", DataType.INTEGER, 0, false);
+            groupId = addColumn("GROUP_ID", DataType.INTEGER, 0, false);
             ownerId = addColumn("OWNER_ID", DataType.INTEGER, 0, false);
             profileName = addColumn("PROFILE_NAME", DataType.TEXT, 500, true);
             model = addColumn("MODEL", DataType.TEXT, 500, false);
@@ -422,6 +425,7 @@ public class ProarcDatabase extends DBDatabase {
             created = addColumn("CREATED", DataType.DATETIME, 0, true);
             timestamp = addTimestampColumn("TIMESTAMP");
             setPrimaryKey(id);
+            addIndex("PROARC_WF_JOB_GROUP_IDX", false, new DBColumn[]{groupId});
 //            addIndex(String.format("%s_IDX", getName()), false, new DBColumn[] {
 //                ownerId, created, timestamp, state, priority, financed });
         }
@@ -762,6 +766,7 @@ public class ProarcDatabase extends DBDatabase {
         // workflow
         addRelation(tableWorkflowJob.ownerId.referenceOn(tableUser.id));
         relationWorkflowJob_ParentId_Fk = addRelation(tableWorkflowJob.parentId.referenceOn(tableWorkflowJob.id));
+        relationWorkflowJob_GroupId_Fk = addRelation(tableWorkflowJob.groupId.referenceOn(tableWorkflowUserGroup.id));
         addRelation(tableWorkflowTask.jobId.referenceOn(tableWorkflowJob.id));
         addRelation(tableWorkflowTask.ownerId.referenceOn(tableUser.id));
         addRelation(tableWorkflowParameter.taskId.referenceOn(tableWorkflowTask.id));
@@ -791,7 +796,7 @@ public class ProarcDatabase extends DBDatabase {
             int schemaVersion = schemaExists(this, conn);
             if (schemaVersion > 0) {
                 LOG.log(Level.INFO, "Upgrading ProArc schema from version " + schemaVersion + ".");
-                schemaVersion = ProarcDatabaseV23.upgradeToVersion24(
+                schemaVersion = ProarcDatabaseV24.upgradeToVersion25(
                         schemaVersion, this, conn, conf);
                 if (schemaVersion != VERSION) {
                     throw new SQLException("Invalid schema version " + schemaVersion);

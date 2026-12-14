@@ -34,4 +34,64 @@ Content-Type: application/json
 ### GET JOB BY SUBJOB´S BARCODE
 GET {{proarcLocalHostUrl}}/rest/v2/workflow?barcode=123123123
 
+### CREATE WORKFLOW GROUP (requires wfCreateJobFunction)
+POST {{proarcUrl}}/rest/v2/workflow/collaboration/groups
+Content-Type: application/x-www-form-urlencoded; charset=UTF-8
+
+label=Digitalizace&hint=Pracovni%20skupina&note=Poznamka
+
+### ADD USER TO WORKFLOW GROUP
+POST {{proarcUrl}}/rest/v2/workflow/collaboration/groups/members
+Content-Type: application/x-www-form-urlencoded
+
+groupId={{wfGroupId}}&userId={{wfUserId}}
+
+### ASSIGN THE JOB TO ONE GROUP (timestamp from the latest job response)
+PUT {{proarcUrl}}/rest/v2/workflow/collaboration/jobs/group
+Content-Type: application/x-www-form-urlencoded
+
+jobId={{wfJobId}}&groupId={{wfGroupId}}&timestamp={{wfJobTimestamp}}
+
+### LIST JOBS ASSIGNED TO A GROUP
+GET {{proarcUrl}}/rest/v2/workflow/collaboration/jobs?groupId={{wfGroupId}}
+
+### REMOVE JOB GROUP ASSIGNMENT
+DELETE {{proarcUrl}}/rest/v2/workflow/collaboration/jobs/group?jobId={{wfJobId}}&timestamp={{wfJobTimestamp}}
+
+### CREATE LABEL
+POST {{proarcUrl}}/rest/v2/workflow/collaboration/labels
+Content-Type: application/x-www-form-urlencoded
+
+label=Ke%20kontrole&color=%23FF8800
+
+### ASSIGN LABEL TO A JOB
+POST {{proarcUrl}}/rest/v2/workflow/collaboration/jobs/labels
+Content-Type: application/x-www-form-urlencoded
+
+jobId={{wfJobId}}&labelId={{wfLabelId}}
+
+### ADD COMMENT AND NOTIFY PREVIOUS AUTHORS (author comes from the session)
+POST {{proarcUrl}}/rest/v2/workflow/collaboration/conversation
+Content-Type: application/x-www-form-urlencoded; charset=UTF-8
+
+jobId={{wfJobId}}&comment=Nova%20zprava
+
+### READ CONVERSATION (oldest first)
+GET {{proarcUrl}}/rest/v2/workflow/collaboration/conversation?jobId={{wfJobId}}
+
+### CURRENT USER'S UNREAD NOTIFICATIONS
+GET {{proarcUrl}}/rest/v2/notification?state=UNREAD
+
+### UNREAD COUNT (show the icon when response.data[0] > 0)
+GET {{proarcUrl}}/rest/v2/notification/unread
+
+### MARK ONE OWN NOTIFICATION READ
+PUT {{proarcUrl}}/rest/v2/notification/read
+Content-Type: application/x-www-form-urlencoded
+
+id={{notificationId}}
+
+### MARK ALL OWN NOTIFICATIONS READ
+PUT {{proarcUrl}}/rest/v2/notification/readAll
+
 

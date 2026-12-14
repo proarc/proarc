@@ -16,6 +16,7 @@
  */
 package cz.cas.lib.proarc.common.notification;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 
@@ -87,6 +88,7 @@ public class Notification {
         this.conversationId = conversationId;
     }
 
+    @JsonIgnore
     public String getStateAsString() {
         return state == null ? null : state.name();
     }

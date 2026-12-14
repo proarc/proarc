@@ -102,6 +102,10 @@ public class WorkflowManager {
         return INSTANCE;
     }
 
+    public WorkflowCollaborationManager collaboration() {
+        return new WorkflowCollaborationManager(daoFactory);
+    }
+
     public static void setInstance(WorkflowManager instance) {
         INSTANCE = instance;
     }
@@ -568,6 +572,7 @@ public class WorkflowManager {
             job.setCreated(old.getCreated());
             job.setProfileName(old.getProfileName());
             job.setModel(old.getModel());
+            job.setGroupId(old.getGroupId());
             jobDao.update(job);
             if (old.getState() != job.getState() && job.isClosed()) {
                 // close all open tasks

@@ -79,7 +79,7 @@ public class ProarcDatabaseV23 extends DBDatabase {
     public final DBRelation relationWorkflowMaterialInTask_TaskId_Fk;
 
     public static int upgradeToVersion24(
-            int currentSchemaVersion, ProarcDatabase schema,
+            int currentSchemaVersion, ProarcDatabaseV24 schema,
             Connection conn, EmpireConfiguration conf) throws SQLException {
         if (currentSchemaVersion < VERSION) {
             currentSchemaVersion = ProarcDatabaseV22.upgradeToVersion23(

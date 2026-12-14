@@ -16,6 +16,7 @@
  */
 package cz.cas.lib.proarc.common.workflow.model;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 
@@ -36,12 +37,18 @@ public class WorkflowUserGroup {
         this.id = id;
     }
 
+    @JsonProperty("modified")
     public Timestamp getTimestamp() {
         return timestamp;
     }
 
     public void setTimestamp(Timestamp timestamp) {
         this.timestamp = timestamp;
+    }
+
+    @JsonProperty("timestamp")
+    public long getTimestampAsLong() {
+        return timestamp == null ? 0 : timestamp.getTime();
     }
 
     public Timestamp getCreated() {

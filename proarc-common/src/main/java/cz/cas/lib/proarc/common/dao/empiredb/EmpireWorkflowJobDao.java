@@ -28,6 +28,9 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.util.Objects;
+import org.apache.empire.data.bean.BeanResult;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -71,6 +74,39 @@ public class EmpireWorkflowJobDao extends EmpireDao implements WorkflowJobDao {
     }
 
     @Override
+    public List<Job> findByGroupId(BigDecimal groupId) {
+        Objects.requireNonNull(groupId, "groupId");
+        BeanResult<Job> beans = new BeanResult<>(Job.class, tableJob);
+        beans.getCommand().where(tableJob.groupId.is(groupId));
+        beans.getCommand().orderBy(tableJob.id);
+        beans.fetch(getConnection());
+        return Collections.unmodifiableList(beans);
+    }
+
+    @Override
+    public Job assignGroup(BigDecimal jobId, BigDecimal groupId, Timestamp timestamp) {
+        Objects.requireNonNull(jobId, "jobId");
+        Objects.requireNonNull(timestamp, "timestamp");
+        DBRecord record = new DBRecord();
+        try {
+            record.read(tableJob, jobId, getConnection());
+            record.setValue(tableJob.groupId, groupId);
+            record.setModified(tableJob.groupId, true);
+            record.setValue(tableJob.timestamp, timestamp);
+            try {
+                record.update(getConnection());
+            } catch (RecordUpdateInvalidException ex) {
+                throw new ConcurrentModificationException(ex);
+            }
+            Job job = new Job();
+            record.setBeanProperties(job);
+            return job;
+        } finally {
+            record.close();
+        }
+    }
+
+    @Override
     public void update(Job job) throws ConcurrentModificationException {
         Connection c = getConnection();
         DBRecord r = new DBRecord();
@@ -79,7 +115,13 @@ public class EmpireWorkflowJobDao extends EmpireDao implements WorkflowJobDao {
         } else {
             r.read(tableJob, job.getId(), c);
         }
-        r.setRecordValues(job);
+        // Existing clients edit job fields without sending groupId. Group assignments
+        // are changed explicitly by assignGroup, so an ordinary edit cannot clear them.
+        if (job.getId() == null) {
+            r.setRecordValues(job);
+        } else {
+            r.setRecordValues(job, Collections.singletonList(tableJob.groupId));
+        }
         try {
             // this column is "always changed", because we need update timestamp of job (optimistic transactions on materials)
             r.setModified(tableJob.label, true);
