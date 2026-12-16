@@ -42,7 +42,7 @@ import org.apache.empire.db.exceptions.QueryFailedException;
 import org.apache.empire.db.postgresql.DBDatabaseDriverPostgreSQL;
 
 /**
- * Database schema version 27. It adds per-user notification preferences.
+ * Database schema version 28. It adds workflow milestones, at most one per job.
  *
  * <p><b>Warning:</b> declare sequence names the same way like PostgreSql
  * ({@code {tablename}_{column_name}_seq}).
@@ -54,7 +54,7 @@ public class ProarcDatabase extends DBDatabase {
     private static final long serialVersionUID = 1L;
     private static final Logger LOG = Logger.getLogger(ProarcDatabase.class.getName());
     /** the schema version */
-    public static final int VERSION = 27;
+    public static final int VERSION = 28;
 
     public final ProarcVersionTable tableProarcVersion = new ProarcVersionTable(this);
     public final BatchTable tableBatch = new BatchTable(this);
@@ -76,6 +76,7 @@ public class ProarcDatabase extends DBDatabase {
     public final WorkflowUserGroupMemberTable tableWorkflowUserGroupMember = new WorkflowUserGroupMemberTable(this);
     public final WorkflowLabelTable tableWorkflowLabel = new WorkflowLabelTable(this);
     public final WorkflowJobLabelTable tableWorkflowJobLabel = new WorkflowJobLabelTable(this);
+    public final WorkflowMilestoneTable tableWorkflowMilestone = new WorkflowMilestoneTable(this);
     public final WorkflowConversationTable tableWorkflowConversation = new WorkflowConversationTable(this);
     public final NotificationTable tableNotification = new NotificationTable(this);
 
@@ -85,6 +86,7 @@ public class ProarcDatabase extends DBDatabase {
     // relations
     public final DBRelation relationWorkflowJob_ParentId_Fk;
     public final DBRelation relationWorkflowJob_GroupId_Fk;
+    public final DBRelation relationWorkflowJob_MilestoneId_Fk;
     public final DBRelation relationWorkflowMaterialInTask_MaterialId_Fk;
     public final DBRelation relationWorkflowMaterialInTask_TaskId_Fk;
 
@@ -400,6 +402,7 @@ public class ProarcDatabase extends DBDatabase {
         public final DBTableColumn id;
         public final DBTableColumn parentId;
         public final DBTableColumn groupId;
+        public final DBTableColumn milestoneId;
         public final DBTableColumn financed;
         public final DBTableColumn label;
         public final DBTableColumn note;
@@ -415,6 +418,8 @@ public class ProarcDatabase extends DBDatabase {
             id = addSequenceColumn("ID");
             parentId = addColumn("PARENT_ID", DataType.INTEGER, 0, false);
             groupId = addColumn("GROUP_ID", DataType.INTEGER, 0, false);
+            milestoneId = addColumn("MILESTONE_ID", DataType.INTEGER, 0, false);
+            milestoneId.setBeanPropertyName("milestoneId");
             ownerId = addColumn("OWNER_ID", DataType.INTEGER, 0, false);
             profileName = addColumn("PROFILE_NAME", DataType.TEXT, 500, true);
             model = addColumn("MODEL", DataType.TEXT, 500, false);
@@ -429,6 +434,7 @@ public class ProarcDatabase extends DBDatabase {
             timestamp = addTimestampColumn("TIMESTAMP");
             setPrimaryKey(id);
             addIndex("PROARC_WF_JOB_GROUP_IDX", false, new DBColumn[]{groupId});
+            addIndex("PROARC_WF_JOB_MILESTONE_IDX", false, new DBColumn[]{milestoneId});
 //            addIndex(String.format("%s_IDX", getName()), false, new DBColumn[] {
 //                ownerId, created, timestamp, state, priority, financed });
         }
@@ -703,6 +709,29 @@ public class ProarcDatabase extends DBDatabase {
         }
     }
 
+    public static final class WorkflowMilestoneTable extends EnhancedDBTable {
+
+        private static final long serialVersionUID = 1L;
+        public final DBTableColumn id;
+        public final DBTableColumn timestamp;
+        public final DBTableColumn created;
+        public final DBTableColumn label;
+        public final DBTableColumn hint;
+        public final DBTableColumn dueDate;
+
+        public WorkflowMilestoneTable(DBDatabase db) {
+            super("PROARC_WF_MILESTONE", db);
+            id = addSequenceColumn("ID");
+            timestamp = addTimestampColumn("TIMESTAMP");
+            created = addColumn("CREATED", DataType.DATETIME, 0, true, SYSDATE);
+            label = addColumn("LABEL", DataType.TEXT, 2000, true);
+            hint = addColumn("HINT", DataType.CLOB, 0, false);
+            dueDate = addColumn("DUE_DATE", DataType.DATE, 0, false);
+            dueDate.setBeanPropertyName("dueDate");
+            setPrimaryKey(id);
+        }
+    }
+
     /** One immutable message; read a job's conversation ordered by CREATED, ID ascending. */
     public static final class WorkflowConversationTable extends EnhancedDBTable {
 
@@ -791,6 +820,8 @@ public class ProarcDatabase extends DBDatabase {
         addRelation(tableWorkflowJob.ownerId.referenceOn(tableUser.id));
         relationWorkflowJob_ParentId_Fk = addRelation(tableWorkflowJob.parentId.referenceOn(tableWorkflowJob.id));
         relationWorkflowJob_GroupId_Fk = addRelation(tableWorkflowJob.groupId.referenceOn(tableWorkflowUserGroup.id));
+        relationWorkflowJob_MilestoneId_Fk = addRelation("PROARC_WF_JOB_MILESTONE_FK",
+                tableWorkflowJob.milestoneId.referenceOn(tableWorkflowMilestone.id));
         addRelation(tableWorkflowTask.jobId.referenceOn(tableWorkflowJob.id));
         addRelation(tableWorkflowTask.ownerId.referenceOn(tableUser.id));
         addRelation(tableWorkflowParameter.taskId.referenceOn(tableWorkflowTask.id));
@@ -820,7 +851,7 @@ public class ProarcDatabase extends DBDatabase {
             int schemaVersion = schemaExists(this, conn);
             if (schemaVersion > 0) {
                 LOG.log(Level.INFO, "Upgrading ProArc schema from version " + schemaVersion + ".");
-                schemaVersion = ProarcDatabaseV26.upgradeToVersion27(
+                schemaVersion = ProarcDatabaseV27.upgradeToVersion28(
                         schemaVersion, this, conn, conf);
                 if (schemaVersion != VERSION) {
                     throw new SQLException("Invalid schema version " + schemaVersion);

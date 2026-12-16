@@ -21,13 +21,16 @@ import cz.cas.lib.proarc.common.dao.DaoFactory;
 import cz.cas.lib.proarc.common.dao.Transaction;
 import cz.cas.lib.proarc.common.dao.WorkflowUserGroupDao;
 import cz.cas.lib.proarc.common.dao.WorkflowLabelDao;
+import cz.cas.lib.proarc.common.dao.WorkflowMilestoneDao;
 import cz.cas.lib.proarc.common.notification.Notification;
 import cz.cas.lib.proarc.common.notification.NotificationPreferences;
 import cz.cas.lib.proarc.common.workflow.model.Job;
 import cz.cas.lib.proarc.common.workflow.model.WorkflowConversation;
 import cz.cas.lib.proarc.common.workflow.model.WorkflowLabel;
+import cz.cas.lib.proarc.common.workflow.model.WorkflowMilestone;
 import cz.cas.lib.proarc.common.workflow.model.WorkflowUserGroup;
 import java.math.BigDecimal;
+import java.sql.Date;
 import java.sql.Timestamp;
 import java.util.List;
 import java.util.Objects;
@@ -200,6 +203,71 @@ public final class WorkflowCollaborationManager {
                 requireFound(bind(factory.createWorkflowUserGroupDao(), tx).find(groupId), groupId);
             }
             return bind(factory.createWorkflowJobDao(), tx).assignGroup(jobId, groupId, timestamp);
+        });
+    }
+
+    public List<WorkflowMilestone> findMilestones(BigDecimal id) {
+        return transaction(false, tx -> {
+            WorkflowMilestoneDao dao = bind(factory.createWorkflowMilestoneDao(), tx);
+            return id == null ? dao.findAll() : List.of(requireFound(dao.find(id), id));
+        });
+    }
+
+    public WorkflowMilestone saveMilestone(BigDecimal id, Timestamp timestamp, String label,
+            String hint, Date dueDate) {
+        return transaction(true, tx -> {
+            WorkflowMilestoneDao dao = bind(factory.createWorkflowMilestoneDao(), tx);
+            WorkflowMilestone result = id == null ? dao.create() : requireFound(dao.find(id), id);
+            if (id != null) {
+                result.setTimestamp(Objects.requireNonNull(timestamp, "timestamp"));
+            }
+            result.setLabel(label);
+            result.setHint(hint);
+            result.setDueDate(dueDate);
+            dao.update(result);
+            return result;
+        });
+    }
+
+    public WorkflowMilestone deleteMilestone(BigDecimal id) {
+        Objects.requireNonNull(id, "id");
+        return transaction(true, tx -> {
+            WorkflowMilestoneDao dao = bind(factory.createWorkflowMilestoneDao(), tx);
+            WorkflowMilestone milestone = requireFound(dao.find(id), id);
+            dao.delete(id);
+            return milestone;
+        });
+    }
+
+    public List<Job> findMilestoneJobs(BigDecimal milestoneId) {
+        Objects.requireNonNull(milestoneId, "milestoneId");
+        return transaction(false, tx -> {
+            requireFound(bind(factory.createWorkflowMilestoneDao(), tx).find(milestoneId), milestoneId);
+            return bind(factory.createWorkflowJobDao(), tx).findByMilestoneId(milestoneId);
+        });
+    }
+
+    /** Returns an empty list for an existing job without a milestone. */
+    public List<WorkflowMilestone> findJobMilestone(BigDecimal jobId) {
+        Objects.requireNonNull(jobId, "jobId");
+        return transaction(false, tx -> {
+            Job job = requireFound(bind(factory.createWorkflowJobDao(), tx).find(jobId), jobId);
+            return job.getMilestoneId() == null ? List.of()
+                    : List.of(requireFound(bind(factory.createWorkflowMilestoneDao(), tx)
+                            .find(job.getMilestoneId()), job.getMilestoneId()));
+        });
+    }
+
+    public Job assignJobMilestone(BigDecimal jobId, BigDecimal milestoneId, Timestamp timestamp) {
+        Objects.requireNonNull(jobId, "jobId");
+        Objects.requireNonNull(timestamp, "timestamp");
+        return transaction(true, tx -> {
+            var jobs = bind(factory.createWorkflowJobDao(), tx);
+            requireFound(jobs.find(jobId), jobId);
+            if (milestoneId != null) {
+                requireFound(bind(factory.createWorkflowMilestoneDao(), tx).find(milestoneId), milestoneId);
+            }
+            return jobs.assignMilestone(jobId, milestoneId, timestamp);
         });
     }
 

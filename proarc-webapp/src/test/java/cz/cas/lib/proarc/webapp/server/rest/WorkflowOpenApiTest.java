@@ -24,6 +24,7 @@ import cz.cas.lib.proarc.common.notification.Notification;
 import cz.cas.lib.proarc.common.workflow.model.Job;
 import cz.cas.lib.proarc.common.workflow.model.WorkflowConversation;
 import cz.cas.lib.proarc.common.workflow.model.WorkflowLabel;
+import cz.cas.lib.proarc.common.workflow.model.WorkflowMilestone;
 import cz.cas.lib.proarc.common.workflow.model.WorkflowUserGroup;
 import cz.cas.lib.proarc.common.workflow.model.JobView;
 import cz.cas.lib.proarc.common.workflow.model.MaterialView;
@@ -145,7 +146,7 @@ class WorkflowOpenApiTest {
             }
         }
         assertEquals(implemented, documented);
-        assertEquals(43, implemented.size());
+        assertEquals(51, implemented.size());
     }
 
     @Test
@@ -159,7 +160,7 @@ class WorkflowOpenApiTest {
                 "DescriptionMetadataObject", DescriptionMetadata.class, "StringRecord", StringRecord.class));
         types.putAll(Map.of("Job", Job.class, "WorkflowUserGroup", WorkflowUserGroup.class,
                 "WorkflowLabel", WorkflowLabel.class, "WorkflowConversation", WorkflowConversation.class,
-                "Notification", Notification.class));
+                "Notification", Notification.class, "WorkflowMilestone", WorkflowMilestone.class));
         Set<String> differences = new HashSet<>();
         for (var entry : types.entrySet()) {
             Set<String> serialized = mapper.getSerializationConfig().introspect(mapper.constructType(entry.getValue()))
@@ -217,6 +218,85 @@ class WorkflowOpenApiTest {
         JSONObject plain = new JSONObject(mapper.writeValueAsString(new StringRecord("<mods/>", 123L, "workflow:1")));
         assertEquals(Set.of("record"), plain.keySet());
         assertEquals("<mods/>", plain.getJSONObject("record").getString("content"));
+    }
+
+    @Test
+    void milestoneContractsDocumentRequiredInputsDatesAndJobOptimisticLocks() throws Exception {
+        JSONObject spec = loadSpec();
+        JSONObject paths = spec.getJSONObject("paths");
+        String base = "/workflow/collaboration";
+        JSONObject milestones = paths.getJSONObject(base + "/milestones");
+        for (String verb : Set.of("post", "put")) {
+            JSONObject operation = milestones.getJSONObject(verb);
+            JSONObject form = operation.getJSONObject("requestBody").getJSONObject("content")
+                    .getJSONObject("application/x-www-form-urlencoded").getJSONObject("schema");
+            assertEquals(verb.equals("post") ? Set.of("label") : Set.of("id", "timestamp", "label"),
+                    new HashSet<>(form.getJSONArray("required").toList()));
+            JSONObject properties = form.getJSONObject("properties");
+            assertEquals("date", properties.getJSONObject("dueDate").getString("format"));
+            assertEquals("string", properties.getJSONObject("dueDate").getString("type"));
+            assertTrue(properties.getJSONObject("dueDate").getBoolean("nullable"));
+            assertEquals(1, properties.getJSONObject("label").getInt("minLength"));
+            assertTrue(operation.getString("description").contains("wfCreateJobFunction"));
+        }
+        JSONObject assignment = paths.getJSONObject(base + "/jobs/milestone");
+        JSONObject form = assignment.getJSONObject("put").getJSONObject("requestBody").getJSONObject("content")
+                .getJSONObject("application/x-www-form-urlencoded").getJSONObject("schema");
+        assertEquals(Set.of("jobId", "milestoneId", "timestamp"), new HashSet<>(form.getJSONArray("required").toList()));
+        assertEquals("int64", form.getJSONObject("properties").getJSONObject("timestamp").getString("format"));
+        JSONArray removal = assignment.getJSONObject("delete").getJSONArray("parameters");
+        assertEquals(Set.of("jobId", "timestamp"), removal.toList().stream()
+                .map(value -> new JSONObject((Map<?, ?>) value).getString("name")).collect(Collectors.toSet()));
+        for (Object value : removal) {
+            assertTrue(((JSONObject) value).getBoolean("required"));
+        }
+        for (String verb : Set.of("put", "delete")) {
+            assertTrue(assignment.getJSONObject(verb).getString("description").contains("job timestamp"));
+        }
+        assertFalse(milestones.getJSONObject("get").getJSONArray("parameters").getJSONObject(0).getBoolean("required"));
+        assertTrue(paths.getJSONObject(base + "/milestones/jobs").getJSONObject("get")
+                .getJSONArray("parameters").getJSONObject(0).getBoolean("required"));
+        assertTrue(assignment.getJSONObject("get").getJSONArray("parameters").getJSONObject(0).getBoolean("required"));
+        for (String item : Set.of("milestones", "labels", "groups")) {
+            JSONObject deletion = paths.getJSONObject(base + "/" + item).getJSONObject("delete");
+            assertTrue(deletion.getString("description").contains("used by a workflow job"));
+            assertTrue(deletion.getString("description").contains("response.status = -1"));
+            assertTrue(deletion.getString("description").contains("errorMessage"));
+        }
+    }
+
+    @Test
+    void milestoneSchemaMatchesSerializedDateAndOptionalJobReference() throws Exception {
+        JSONObject schemas = loadSpec().getJSONObject("components").getJSONObject("schemas");
+        WorkflowMilestone milestone = new WorkflowMilestone();
+        milestone.setId(java.math.BigDecimal.TEN);
+        milestone.setLabel("Release");
+        milestone.setDueDate(java.sql.Date.valueOf("2027-01-31"));
+        milestone.setTimestamp(new Timestamp(123456789L));
+        JSONObject json = new JSONObject(mapper.writeValueAsString(new ProArcResponse<>(milestone)))
+                .getJSONObject("response").getJSONArray("data").getJSONObject(0);
+        assertEquals("2027-01-31", json.getString("dueDate"));
+        assertEquals(123456789L, json.getLong("timestamp"));
+        JSONObject dueDate = schemas.getJSONObject("WorkflowMilestone").getJSONObject("properties").getJSONObject("dueDate");
+        assertEquals("string", dueDate.getString("type"));
+        assertEquals("date", dueDate.getString("format"));
+        assertTrue(dueDate.getBoolean("nullable"));
+        milestone.setDueDate(null);
+        JSONObject withoutDate = new JSONObject(mapper.writeValueAsString(new ProArcResponse<>(milestone)))
+                .getJSONObject("response").getJSONArray("data").getJSONObject(0);
+        assertTrue(withoutDate.isNull("dueDate"));
+        for (Job job : new Job[]{new Job(), new JobView()}) {
+            job.setTimestamp(new Timestamp(123456789L));
+            JSONObject reference = schemas.getJSONObject(job.getClass().getSimpleName())
+                    .getJSONObject("properties").getJSONObject("milestoneId");
+            assertEquals("number", reference.getString("type"));
+            assertTrue(reference.getBoolean("nullable"));
+            assertTrue(new JSONObject(mapper.writeValueAsString(new ProArcResponse<>(job)))
+                    .getJSONObject("response").getJSONArray("data").getJSONObject(0).isNull("milestoneId"));
+            job.setMilestoneId(java.math.BigDecimal.TEN);
+            assertEquals(10, new JSONObject(mapper.writeValueAsString(new ProArcResponse<>(job)))
+                    .getJSONObject("response").getJSONArray("data").getJSONObject(0).getInt("milestoneId"));
+        }
     }
 
     private static void assertParameterType(Type type, JSONObject schema) {

@@ -17,6 +17,7 @@
 package cz.cas.lib.proarc.common.dao.empiredb;
 
 import cz.cas.lib.proarc.common.dao.ConcurrentModificationException;
+import cz.cas.lib.proarc.common.dao.WorkflowItemInUseException;
 import cz.cas.lib.proarc.common.notification.Notification;
 import cz.cas.lib.proarc.common.workflow.model.WorkflowConversation;
 import cz.cas.lib.proarc.common.workflow.model.WorkflowLabel;
@@ -151,6 +152,13 @@ public class EmpireWorkflowCollaborationDaoTest {
         invalid.setColor("red");
         assertThrows(IllegalArgumentException.class, () -> labels.update(invalid));
 
+        Timestamp jobTimestamp = factoryJob(JOB).getTimestamp();
+        var inUse = assertThrows(WorkflowItemInUseException.class, () -> labels.delete(first.getId()));
+        assertTrue(inUse.getMessage().contains("used by a workflow job"));
+        assertNotNull(labels.find(first.getId()));
+        assertEquals(2, labels.findByJobId(JOB).size());
+        assertEquals(jobTimestamp, factoryJob(JOB).getTimestamp());
+        labels.removeFromJob(first.getId(), JOB);
         labels.delete(first.getId());
         assertNull(labels.find(first.getId()));
         assertEquals(1, labels.findByJobId(JOB).size());
@@ -341,12 +349,22 @@ public class EmpireWorkflowCollaborationDaoTest {
         assertEquals(1, manager.findGroupJobs(second.getId()).size());
         manager.assignJobGroup(JOB, null, job.getTimestamp());
         assertNull(factoryJob(JOB).getGroupId());
+        manager.changeMember(first.getId(), 1, true);
+        var otherBeforeDelete = factoryJob(OTHER_JOB);
+        var inUse = assertThrows(WorkflowItemInUseException.class, () -> manager.deleteGroup(first.getId()));
+        assertTrue(inUse.getMessage().contains("used by a workflow job"));
+        assertEquals(first.getId(), factoryJob(OTHER_JOB).getGroupId());
+        assertEquals(otherBeforeDelete.getTimestamp(), factoryJob(OTHER_JOB).getTimestamp());
+        assertEquals(List.of(1), manager.findMembers(first.getId()));
+        manager.assignJobGroup(OTHER_JOB, null, otherBeforeDelete.getTimestamp());
         manager.deleteGroup(first.getId());
         assertNotNull(factoryJob(OTHER_JOB));
         assertNull(factoryJob(OTHER_JOB).getGroupId());
 
         WorkflowLabel label = manager.saveLabel(null, null, "Shared", "Help", "#AABBCC");
         assertEquals(1, manager.changeJobLabel(JOB, label.getId(), true).size());
+        assertEquals(1, manager.findJobLabels(JOB).size());
+        assertThrows(WorkflowItemInUseException.class, () -> manager.deleteLabel(label.getId()));
         assertEquals(1, manager.findJobLabels(JOB).size());
         assertTrue(manager.changeJobLabel(JOB, label.getId(), false).isEmpty());
         manager.deleteLabel(label.getId());

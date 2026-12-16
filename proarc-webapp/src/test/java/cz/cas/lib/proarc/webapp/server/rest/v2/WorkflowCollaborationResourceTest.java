@@ -20,12 +20,18 @@ import cz.cas.lib.proarc.common.dao.DaoFactory;
 import cz.cas.lib.proarc.common.dao.NotificationDao;
 import cz.cas.lib.proarc.common.dao.Transaction;
 import cz.cas.lib.proarc.common.dao.WorkflowConversationDao;
+import cz.cas.lib.proarc.common.dao.WorkflowJobDao;
+import cz.cas.lib.proarc.common.dao.WorkflowMilestoneDao;
+import cz.cas.lib.proarc.common.dao.WorkflowLabelDao;
+import cz.cas.lib.proarc.common.dao.WorkflowUserGroupDao;
+import cz.cas.lib.proarc.common.dao.WorkflowItemInUseException;
 import cz.cas.lib.proarc.common.notification.Notification;
 import cz.cas.lib.proarc.common.user.UserProfile;
 import cz.cas.lib.proarc.common.workflow.WorkflowCollaborationManager;
 import cz.cas.lib.proarc.common.workflow.model.Job;
 import cz.cas.lib.proarc.common.workflow.model.WorkflowConversation;
 import cz.cas.lib.proarc.common.workflow.model.WorkflowLabel;
+import cz.cas.lib.proarc.common.workflow.model.WorkflowMilestone;
 import cz.cas.lib.proarc.common.workflow.model.WorkflowUserGroup;
 import cz.cas.lib.proarc.webapp.server.rest.JacksonProvider;
 import cz.cas.lib.proarc.webapp.server.rest.ProArcResponse;
@@ -277,6 +283,165 @@ class WorkflowCollaborationResourceTest {
             }
         });
         assertEquals(0, new NotificationResource(user, manager(dao)).getNotifications(null, null).getStatus());
+    }
+
+    private WorkflowCollaborationManager milestoneManager(WorkflowMilestoneDao milestones, WorkflowJobDao jobs) {
+        Transaction tx = new Transaction() {
+            public void commit() { commits++; }
+            public void rollback() { rollbacks++; }
+            public void close() { }
+        };
+        return new WorkflowCollaborationManager(proxy(DaoFactory.class, (method, args) -> {
+            switch (method.getName()) {
+                case "createTransaction": return tx;
+                case "createWorkflowMilestoneDao": return milestones;
+                case "createWorkflowJobDao": return jobs;
+                default: throw new AssertionError(method.getName());
+            }
+        }));
+    }
+
+    private <T> T usedItemDao(Class<T> type, Object item, String message) {
+        return proxy(type, (method, args) -> {
+            switch (method.getName()) {
+                case "setTransaction": return null;
+                case "find": return item;
+                case "delete": throw new WorkflowItemInUseException(message);
+                default: throw new AssertionError(method.getName());
+            }
+        });
+    }
+
+    @Test
+    void usedLabelsMilestonesAndGroupsReturnReadableErrorsAndRollBack() throws Exception {
+        user.setWfCreateJobFunction(true);
+        String labelMessage = "Label is used by a workflow job and cannot be deleted.";
+        String milestoneMessage = "Milestone is used by a workflow job and cannot be deleted.";
+        String groupMessage = "Workflow group is used by a workflow job and cannot be deleted.";
+        var daos = java.util.Map.of(
+                "createWorkflowLabelDao", usedItemDao(WorkflowLabelDao.class, new WorkflowLabel(), labelMessage),
+                "createWorkflowMilestoneDao", usedItemDao(WorkflowMilestoneDao.class, new WorkflowMilestone(), milestoneMessage),
+                "createWorkflowUserGroupDao", usedItemDao(WorkflowUserGroupDao.class, new WorkflowUserGroup(), groupMessage));
+        Transaction tx = new Transaction() {
+            public void commit() { commits++; }
+            public void rollback() { rollbacks++; }
+            public void close() { }
+        };
+        DaoFactory factory = proxy(DaoFactory.class, (method, args) -> {
+            if (method.getName().equals("createTransaction")) {
+                return tx;
+            }
+            assertTrue(daos.containsKey(method.getName()));
+            return daos.get(method.getName());
+        });
+        var resource = new WorkflowCollaborationResource(user, new WorkflowCollaborationManager(factory));
+        var responses = List.of(resource.deleteLabel(BigDecimal.ONE), resource.deleteMilestone(BigDecimal.ONE),
+                resource.deleteGroup(BigDecimal.ONE));
+        var messages = List.of(labelMessage, milestoneMessage, groupMessage);
+        var mapper = new JacksonProvider().getContext(ProArcResponse.class);
+        for (int i = 0; i < responses.size(); i++) {
+            var response = responses.get(i);
+            assertEquals(-1, response.getStatus());
+            assertEquals(messages.get(i), response.getDataAsError());
+            JSONObject json = new JSONObject(mapper.writeValueAsString(response)).getJSONObject("response");
+            assertEquals(messages.get(i), json.getString("errorMessage"));
+            assertTrue(json.isNull("errorStackTrace"));
+        }
+        assertEquals(0, commits);
+        assertEquals(3, rollbacks);
+    }
+
+    @Test
+    void milestonesRequireManagementPermissionAndValidateRequiredFieldsAndDates() {
+        var resource = new WorkflowCollaborationResource(user, milestoneManager(null, null));
+        assertEquals(-1, resource.addMilestone("Release", null, null).getStatus());
+        assertEquals(-1, resource.updateMilestone(BigDecimal.ONE, 1L, "Release", null, null).getStatus());
+        assertEquals(-1, resource.deleteMilestone(BigDecimal.ONE).getStatus());
+        assertEquals(-1, resource.assignJobMilestone(BigDecimal.ONE, BigDecimal.TEN, 1L).getStatus());
+        assertEquals(-1, resource.removeJobMilestone(BigDecimal.ONE, 1L).getStatus());
+        user.setWfCreateJobFunction(true);
+        assertEquals(-1, resource.addMilestone("Release", null, "2027-02-30").getStatus());
+        assertEquals(-1, resource.addMilestone("Release", null, "31.01.2027").getStatus());
+        assertEquals(-1, resource.updateMilestone(null, 1L, "Release", null, null).getStatus());
+        assertEquals(-1, resource.updateMilestone(BigDecimal.ONE, null, "Release", null, null).getStatus());
+        assertEquals(-1, resource.deleteMilestone(null).getStatus());
+        assertEquals(-1, resource.assignJobMilestone(BigDecimal.ONE, null, 1L).getStatus());
+        assertEquals(-1, resource.assignJobMilestone(BigDecimal.ONE, BigDecimal.TEN, null).getStatus());
+        assertEquals(-1, resource.removeJobMilestone(BigDecimal.ONE, null).getStatus());
+        assertEquals(-1, resource.getJobMilestone(null).getStatus());
+        assertEquals(-1, resource.getMilestoneJobs(null).getStatus());
+        assertEquals(0, commits);
+    }
+
+    @Test
+    void milestoneCrudAndBothDirectionsUseTransactionsAndSerializeDates() throws Exception {
+        WorkflowMilestone milestone = new WorkflowMilestone();
+        milestone.setId(BigDecimal.TEN);
+        milestone.setLabel("Release");
+        milestone.setTimestamp(new Timestamp(123456789L));
+        milestone.setDueDate(java.sql.Date.valueOf("2027-01-31"));
+        Job job = new Job();
+        job.setId(BigDecimal.ONE);
+        job.setTimestamp(new Timestamp(123456789L));
+        WorkflowMilestoneDao milestones = proxy(WorkflowMilestoneDao.class, (method, args) -> {
+            switch (method.getName()) {
+                case "setTransaction": return null;
+                case "create": return new WorkflowMilestone();
+                case "findAll": return List.of(milestone);
+                case "find": return BigDecimal.TEN.equals(args[0]) ? milestone : null;
+                case "update":
+                    WorkflowMilestone value = (WorkflowMilestone) args[0];
+                    assertEquals("Release", value.getLabel());
+                    assertEquals("Description", value.getHint());
+                    value.setId(BigDecimal.TEN);
+                    value.setTimestamp(new Timestamp(123456789L));
+                    return null;
+                case "delete": assertEquals(BigDecimal.TEN, args[0]); return null;
+                default: throw new AssertionError(method.getName());
+            }
+        });
+        WorkflowJobDao jobs = proxy(WorkflowJobDao.class, (method, args) -> {
+            switch (method.getName()) {
+                case "setTransaction": return null;
+                case "find": return BigDecimal.ONE.equals(args[0]) ? job : null;
+                case "findByMilestoneId": assertEquals(BigDecimal.TEN, args[0]); return List.of(job);
+                case "assignMilestone":
+                    assertEquals(BigDecimal.ONE, args[0]);
+                    assertEquals(new Timestamp(123456789L), args[2]);
+                    job.setMilestoneId((BigDecimal) args[1]);
+                    return job;
+                default: throw new AssertionError(method.getName());
+            }
+        });
+        var resource = new WorkflowCollaborationResource(user, milestoneManager(milestones, jobs));
+        // Reading needs no workflow management permission.
+        assertEquals(List.of(milestone), resource.getMilestones(null).getData());
+        assertEquals(List.of(milestone), resource.getMilestones(BigDecimal.TEN).getData());
+        assertTrue(resource.getJobMilestone(BigDecimal.ONE).getData().isEmpty());
+        assertEquals(List.of(job), resource.getMilestoneJobs(BigDecimal.TEN).getData());
+        user.setWfCreateJobFunction(true);
+        var created = resource.addMilestone("Release", "Description", "2027-01-31");
+        assertEquals(0, created.getStatus());
+        assertEquals(java.sql.Date.valueOf("2027-01-31"), created.getData().get(0).getDueDate());
+        var updated = resource.updateMilestone(BigDecimal.TEN, 123456789L, "Release", "Description", "");
+        assertEquals(0, updated.getStatus());
+        assertNull(updated.getData().get(0).getDueDate());
+        assertEquals(BigDecimal.TEN, resource.assignJobMilestone(BigDecimal.ONE, BigDecimal.TEN, 123456789L)
+                .getData().get(0).getMilestoneId());
+        assertEquals(List.of(milestone), resource.getJobMilestone(BigDecimal.ONE).getData());
+        assertNull(resource.removeJobMilestone(BigDecimal.ONE, 123456789L).getData().get(0).getMilestoneId());
+        assertEquals(List.of(milestone), resource.deleteMilestone(BigDecimal.TEN).getData());
+        assertEquals(5, commits);
+        assertEquals(-1, resource.getMilestones(BigDecimal.valueOf(999)).getStatus());
+        assertEquals(-1, resource.getJobMilestone(BigDecimal.valueOf(999)).getStatus());
+        assertEquals(-1, resource.assignJobMilestone(BigDecimal.ONE, BigDecimal.valueOf(999), 123456789L).getStatus());
+        assertEquals(3, rollbacks);
+        assertEquals(5, commits);
+        var mapper = new JacksonProvider().getContext(ProArcResponse.class);
+        JSONObject json = new JSONObject(mapper.writeValueAsString(created))
+                .getJSONObject("response").getJSONArray("data").getJSONObject(0);
+        assertEquals("2027-01-31", json.getString("dueDate"));
+        assertEquals(123456789L, json.getLong("timestamp"));
     }
 
     @Test

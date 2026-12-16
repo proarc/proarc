@@ -39,6 +39,17 @@ public class Job {
     @XmlElement(name = "groupId")
     @JsonProperty("groupId")
     private BigDecimal groupId;
+    @XmlElement(name = "milestoneId")
+    @JsonProperty("milestoneId")
+    private BigDecimal milestoneId;
+
+    public BigDecimal getMilestoneId() {
+        return milestoneId;
+    }
+
+    public void setMilestoneId(BigDecimal milestoneId) {
+        this.milestoneId = milestoneId;
+    }
 
     public BigDecimal getGroupId() {
         return groupId;

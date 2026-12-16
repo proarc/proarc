@@ -118,6 +118,11 @@ public class EmpireDaoFactory implements DaoFactory {
     }
 
     @Override
+    public EmpireWorkflowMilestoneDao createWorkflowMilestoneDao() {
+        return new EmpireWorkflowMilestoneDao(db);
+    }
+
+    @Override
     public EmpireWorkflowConversationDao createWorkflowConversationDao() {
         return new EmpireWorkflowConversationDao(db);
     }

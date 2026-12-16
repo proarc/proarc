@@ -107,6 +107,39 @@ public class EmpireWorkflowJobDao extends EmpireDao implements WorkflowJobDao {
     }
 
     @Override
+    public List<Job> findByMilestoneId(BigDecimal milestoneId) {
+        Objects.requireNonNull(milestoneId, "milestoneId");
+        BeanResult<Job> beans = new BeanResult<>(Job.class, tableJob);
+        beans.getCommand().where(tableJob.milestoneId.is(milestoneId));
+        beans.getCommand().orderBy(tableJob.id);
+        beans.fetch(getConnection());
+        return Collections.unmodifiableList(beans);
+    }
+
+    @Override
+    public Job assignMilestone(BigDecimal jobId, BigDecimal milestoneId, Timestamp timestamp) {
+        Objects.requireNonNull(jobId, "jobId");
+        Objects.requireNonNull(timestamp, "timestamp");
+        DBRecord record = new DBRecord();
+        try {
+            record.read(tableJob, jobId, getConnection());
+            record.setValue(tableJob.milestoneId, milestoneId);
+            record.setModified(tableJob.milestoneId, true);
+            record.setValue(tableJob.timestamp, timestamp);
+            try {
+                record.update(getConnection());
+            } catch (RecordUpdateInvalidException ex) {
+                throw new ConcurrentModificationException(ex);
+            }
+            Job job = new Job();
+            record.setBeanProperties(job);
+            return job;
+        } finally {
+            record.close();
+        }
+    }
+
+    @Override
     public void update(Job job) throws ConcurrentModificationException {
         Connection c = getConnection();
         DBRecord r = new DBRecord();
@@ -115,12 +148,12 @@ public class EmpireWorkflowJobDao extends EmpireDao implements WorkflowJobDao {
         } else {
             r.read(tableJob, job.getId(), c);
         }
-        // Existing clients edit job fields without sending groupId. Group assignments
-        // are changed explicitly by assignGroup, so an ordinary edit cannot clear them.
+        // Existing clients edit job fields without sending groupId or milestoneId.
+        // Ordinary edits must preserve these assignments.
         if (job.getId() == null) {
             r.setRecordValues(job);
         } else {
-            r.setRecordValues(job, Collections.singletonList(tableJob.groupId));
+            r.setRecordValues(job, Arrays.asList(tableJob.groupId, tableJob.milestoneId));
         }
         try {
             // this column is "always changed", because we need update timestamp of job (optimistic transactions on materials)

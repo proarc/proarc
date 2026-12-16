@@ -12606,8 +12606,8 @@
           "Workflow collaboration"
         ],
         "operationId": "deleteGroup",
-        "summary": "deleteGroup",
-        "description": "Requires workflow creation permission (wfCreateJobFunction). Preserves assigned jobs and clears their group assignment. ",
+        "summary": "Delete an unused workflow group",
+        "description": "Requires workflow creation permission (wfCreateJobFunction). Deletion is rejected if the item is used by a workflow job. Returns response.status = -1 and a readable errorMessage explaining that the item is in use. The item, its assignments, group memberships and job timestamps remain unchanged. Remove all job assignments before deleting.",
         "responses": {
           "default": {
             "description": "ProArc response; inspect response.status for application errors.",
@@ -12877,8 +12877,8 @@
           "Workflow collaboration"
         ],
         "operationId": "deleteLabel",
-        "summary": "deleteLabel",
-        "description": "Requires workflow creation permission (wfCreateJobFunction). ",
+        "summary": "Delete an unused label",
+        "description": "Requires workflow creation permission (wfCreateJobFunction). Deletion is rejected if the item is used by a workflow job. Returns response.status = -1 and a readable errorMessage explaining that the item is in use. The item, its assignments, group memberships and job timestamps remain unchanged. Remove all job assignments before deleting.",
         "responses": {
           "default": {
             "description": "ProArc response; inspect response.status for application errors.",
@@ -13513,6 +13513,327 @@
                 "obecnyChat",
                 "system"
               ]
+            }
+          }
+        ]
+      }
+    },
+    "/workflow/collaboration/milestones": {
+      "get": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "getMilestones",
+        "summary": "List milestones or retrieve one milestone by ID",
+        "description": "Requires authentication. Returns an application error for an unknown ID.",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowMilestoneCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "addMilestone",
+        "summary": "Create a workflow milestone",
+        "description": "Requires workflow creation permission (wfCreateJobFunction). ",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowMilestoneCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000,
+                    "description": "Required nonblank milestone name."
+                  },
+                  "hint": {
+                    "type": "string"
+                  },
+                  "dueDate": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true,
+                    "description": "Optional calendar deadline, YYYY-MM-DD. Omit or leave blank to clear it on update."
+                  }
+                },
+                "required": [
+                  "label"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "updateMilestone",
+        "summary": "Update a workflow milestone",
+        "description": "Requires workflow creation permission (wfCreateJobFunction). Supply the timestamp returned by the latest read, in epoch milliseconds, for optimistic locking. Use the milestone timestamp. Omitting hint or dueDate clears that field.",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowMilestoneCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "number"
+                  },
+                  "timestamp": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000,
+                    "description": "Required nonblank milestone name."
+                  },
+                  "hint": {
+                    "type": "string"
+                  },
+                  "dueDate": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true,
+                    "description": "Optional calendar deadline, YYYY-MM-DD. Omit or leave blank to clear it on update."
+                  }
+                },
+                "required": [
+                  "id",
+                  "timestamp",
+                  "label"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "deleteMilestone",
+        "summary": "Delete an unused milestone",
+        "description": "Requires workflow creation permission (wfCreateJobFunction). Deletion is rejected if the item is used by a workflow job. Returns response.status = -1 and a readable errorMessage explaining that the item is in use. The item, its assignments, group memberships and job timestamps remain unchanged. Remove all job assignments before deleting.",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowMilestoneCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ]
+      }
+    },
+    "/workflow/collaboration/milestones/jobs": {
+      "get": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "getMilestoneJobs",
+        "summary": "List jobs belonging to a milestone",
+        "description": "Requires authentication. Returns jobs ordered by ID; an existing milestone with no jobs returns an empty data array. Unknown milestone IDs return an application error.",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "milestoneId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ]
+      }
+    },
+    "/workflow/collaboration/jobs/milestone": {
+      "put": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "assignJobMilestone",
+        "summary": "Assign or replace the sole milestone of a job",
+        "description": "Requires workflow creation permission (wfCreateJobFunction). Supply the timestamp returned by the latest read, in epoch milliseconds, for optimistic locking. Use the job timestamp, not the milestone timestamp. Returns the updated job with its new timestamp and milestoneId. Unknown job or milestone IDs return an application error.",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "jobId": {
+                    "type": "number"
+                  },
+                  "milestoneId": {
+                    "type": "number"
+                  },
+                  "timestamp": {
+                    "type": "integer",
+                    "format": "int64"
+                  }
+                },
+                "required": [
+                  "jobId",
+                  "milestoneId",
+                  "timestamp"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "removeJobMilestone",
+        "summary": "Remove the milestone assignment from a job",
+        "description": "Requires workflow creation permission (wfCreateJobFunction). Supply the timestamp returned by the latest read, in epoch milliseconds, for optimistic locking. Use the job timestamp. Returns the updated job with milestoneId set to null and a new timestamp.",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "timestamp",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "getJobMilestone",
+        "summary": "Get the milestone assigned to a job",
+        "description": "Requires authentication. Returns zero or one milestone in response.data; an existing job without a milestone returns an empty array. Unknown job IDs return an application error.",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowMilestoneCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number"
             }
           }
         ]
@@ -20089,6 +20410,11 @@
             "type": "number",
             "nullable": true,
             "description": "Optional workflow group ID; a job has at most one group."
+          },
+          "milestoneId": {
+            "type": "number",
+            "nullable": true,
+            "description": "Optional workflow milestone ID; a job has at most one milestone. Change it through /workflow/collaboration/jobs/milestone; ordinary job edits preserve the assignment."
           }
         }
       },
@@ -22213,6 +22539,11 @@
           },
           "closed": {
             "type": "boolean"
+          },
+          "milestoneId": {
+            "type": "number",
+            "nullable": true,
+            "description": "Optional workflow milestone ID; a job has at most one milestone. Change it through /workflow/collaboration/jobs/milestone; ordinary job edits preserve the assignment."
           }
         }
       },
@@ -22527,6 +22858,64 @@
           },
           "dataAsError": {
             "type": "string"
+          }
+        }
+      },
+      "WorkflowMilestone": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "modified": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "hint": {
+            "type": "string",
+            "nullable": true
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "example": "2027-01-31",
+            "description": "Optional calendar deadline."
+          }
+        }
+      },
+      "WorkflowMilestoneCollaborationResponse": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CollaborationResponseMetadata"
+              }
+            ],
+            "properties": {
+              "data": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/WorkflowMilestone"
+                },
+                "description": "Array of milestones; job lookup returns zero or one item."
+              }
+            }
           }
         }
       }

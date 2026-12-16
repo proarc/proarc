@@ -36,6 +36,6 @@ public interface WorkflowLabelDao extends Dao {
 
     void removeFromJob(BigDecimal labelId, BigDecimal jobId);
 
-    /** Removes the label and its assignments, preserving jobs. */
+    /** Removes an unused label; rejects deletion if any job references it. */
     void delete(BigDecimal id);
 }

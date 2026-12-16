@@ -164,12 +164,9 @@ public final class EmpireWorkflowUserGroupDao extends EmpireDao implements Workf
     @Override
     public void delete(BigDecimal id) {
         Objects.requireNonNull(id, "id");
+        requireUnused(table.id, id, db.tableWorkflowJob.groupId,
+                "Workflow group is used by a workflow job and cannot be deleted.");
         DBCommand cmd = db.createCommand();
-        cmd.set(db.tableWorkflowJob.groupId.to(null));
-        cmd.set(db.tableWorkflowJob.timestamp.to(db.getUpdateTimestamp(getConnection())));
-        cmd.where(db.tableWorkflowJob.groupId.is(id));
-        db.executeUpdate(cmd, getConnection());
-        cmd = db.createCommand();
         cmd.where(db.tableWorkflowUserGroupMember.groupId.is(id));
         db.executeDelete(db.tableWorkflowUserGroupMember, cmd, getConnection());
         cmd = db.createCommand();

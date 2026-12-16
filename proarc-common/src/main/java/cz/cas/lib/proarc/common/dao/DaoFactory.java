@@ -46,6 +46,8 @@ public interface DaoFactory {
 
     WorkflowLabelDao createWorkflowLabelDao();
 
+    WorkflowMilestoneDao createWorkflowMilestoneDao();
+
     WorkflowConversationDao createWorkflowConversationDao();
 
     NotificationDao createNotificationDao();

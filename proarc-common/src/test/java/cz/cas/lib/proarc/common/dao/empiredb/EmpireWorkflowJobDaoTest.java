@@ -127,6 +127,30 @@ public class EmpireWorkflowJobDaoTest {
     }
 
     @Test
+    public void testOrdinaryEditPreservesMilestone() throws Exception {
+        IDataSet db = database(
+                support.loadFlatXmlDataStream(getClass(), "user.xml"),
+                support.loadFlatXmlDataStream(getClass(), "wf_job.xml")
+        );
+        support.cleanInsert(support.getConnection(tx), db);
+        try (java.sql.Statement statement = support.getSqlConnection(tx).createStatement()) {
+            statement.executeUpdate("INSERT INTO PROARC_WF_MILESTONE (ID, LABEL) VALUES (101, 'Release')");
+            statement.executeUpdate("UPDATE PROARC_WF_JOB SET MILESTONE_ID = 101 WHERE ID = 1");
+        }
+        tx.commit();
+        Job job = dao.find(BigDecimal.ONE);
+        assertEquals(BigDecimal.valueOf(101), job.getMilestoneId());
+        // Existing REST clients construct a Job without the new property.
+        job.setMilestoneId(null);
+        job.setLabel("Edited label");
+        dao.update(job);
+        tx.commit();
+        Job result = dao.find(BigDecimal.ONE);
+        assertEquals("Edited label", result.getLabel());
+        assertEquals(BigDecimal.valueOf(101), result.getMilestoneId());
+    }
+
+    @Test
     public void testView() throws Exception {
         IDataSet db = database(
                 support.loadFlatXmlDataStream(getClass(), "user.xml"),

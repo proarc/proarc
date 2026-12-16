@@ -304,7 +304,7 @@ public class ProarcDatabaseTest {
         }
         schema.init(emireCfg);
         try (Connection conn = emireCfg.getConnection(); Statement statement = conn.createStatement()) {
-            assertEquals(27, ProarcDatabase.schemaExists(schema, conn));
+            assertEquals(ProarcDatabase.VERSION, ProarcDatabase.schemaExists(schema, conn));
             assertCount(statement, "SELECT COUNT(*) FROM PROARC_USERS WHERE USERID = 101", 1);
             assertCount(statement, "SELECT COUNT(*) FROM PROARC_NOTIFICATION_PREFERENCE", 0);
             statement.executeUpdate("INSERT INTO PROARC_NOTIFICATION_PREFERENCE (USER_ID) VALUES (101)");
@@ -321,6 +321,75 @@ public class ProarcDatabaseTest {
         try (Connection conn = emireCfg.getConnection(); Statement statement = conn.createStatement()) {
             assertCount(statement, "SELECT COUNT(*) FROM PROARC_NOTIFICATION_PREFERENCE WHERE CHAT_ENABLED = FALSE", 1);
         }
+    }
+
+    @Test
+    public void testMilestonesOnFreshDatabase() throws Exception {
+        dropSchema(schema);
+        schema.init(emireCfg);
+        try (Connection conn = emireCfg.getConnection()) {
+            verifyMilestones(conn);
+        }
+    }
+
+    @Test
+    public void testUpgradeFromVersion27PreservesDataAndCreatesMilestones() throws Exception {
+        dropSchema(schema);
+        new ProarcDatabaseV27().init(emireCfg);
+        try (Connection conn = emireCfg.getConnection(); Statement statement = conn.createStatement()) {
+            assertEquals(27, ProarcDatabase.schemaExists(schema, conn));
+            statement.executeUpdate("INSERT INTO PROARC_WF_JOB (PROFILE_NAME, STATE, PRIORITY, LABEL, CREATED) "
+                    + "VALUES ('existing', 'OPEN', 1, 'Existing job', CURRENT_TIMESTAMP)");
+            conn.commit();
+        }
+        schema.init(emireCfg);
+        schema.init(emireCfg);
+        try (Connection conn = emireCfg.getConnection(); Statement statement = conn.createStatement()) {
+            assertEquals(ProarcDatabase.VERSION, ProarcDatabase.schemaExists(schema, conn));
+            assertCount(statement, "SELECT COUNT(*) FROM PROARC_WF_JOB WHERE LABEL = 'Existing job' "
+                    + "AND MILESTONE_ID IS NULL", 1);
+            verifyMilestones(conn);
+        }
+    }
+
+    private void verifyMilestones(Connection conn) throws Exception {
+        try (Statement statement = conn.createStatement()) {
+            statement.executeUpdate("INSERT INTO PROARC_WF_JOB (ID, PROFILE_NAME, STATE, PRIORITY, LABEL, CREATED) "
+                    + "VALUES (101, 'test', 'OPEN', 1, 'First', CURRENT_TIMESTAMP), "
+                    + "(102, 'test', 'OPEN', 1, 'Second', CURRENT_TIMESTAMP)");
+            statement.executeUpdate("INSERT INTO PROARC_WF_MILESTONE (LABEL, HINT, DUE_DATE) "
+                    + "VALUES ('Release', 'Description', '2027-01-31'), ('Later', NULL, NULL)");
+            int first;
+            int second;
+            try (ResultSet rows = statement.executeQuery("SELECT ID FROM PROARC_WF_MILESTONE ORDER BY ID")) {
+                assertTrue(rows.next());
+                first = rows.getInt(1);
+                assertTrue(rows.next());
+                second = rows.getInt(1);
+            }
+            assertCount(statement, "SELECT COUNT(*) FROM PROARC_WF_MILESTONE "
+                    + "WHERE CREATED IS NOT NULL AND TIMESTAMP IS NOT NULL", 2);
+            assertCount(statement, "SELECT COUNT(*) FROM PROARC_WF_JOB WHERE ID IN (101, 102) "
+                    + "AND MILESTONE_ID IS NULL", 2);
+            assertCount(statement, "SELECT COUNT(*) FROM information_schema.tables "
+                    + "WHERE table_schema = 'public' AND table_name = 'proarc_wf_job_milestone'", 0);
+            assertCount(statement, "SELECT COUNT(*) FROM pg_indexes WHERE schemaname = 'public' "
+                    + "AND indexname = 'proarc_wf_job_milestone_idx'", 1);
+            statement.executeUpdate("UPDATE PROARC_WF_JOB SET MILESTONE_ID = " + first + " WHERE ID IN (101, 102)");
+            assertCount(statement, "SELECT COUNT(*) FROM PROARC_WF_JOB WHERE MILESTONE_ID = " + first, 2);
+            assertRejected(conn, "UPDATE PROARC_WF_JOB SET MILESTONE_ID = 999 WHERE ID = 101");
+            assertRejected(conn, "INSERT INTO PROARC_WF_MILESTONE (LABEL) VALUES (NULL)");
+            assertRejected(conn, "DELETE FROM PROARC_WF_MILESTONE WHERE ID = " + first);
+            statement.executeUpdate("UPDATE PROARC_WF_JOB SET MILESTONE_ID = " + second + " WHERE ID = 101");
+            assertCount(statement, "SELECT COUNT(*) FROM PROARC_WF_JOB WHERE MILESTONE_ID = " + second, 1);
+            assertCount(statement, "SELECT COUNT(*) FROM PROARC_WF_JOB WHERE MILESTONE_ID = " + first, 1);
+            statement.executeUpdate("UPDATE PROARC_WF_JOB SET MILESTONE_ID = NULL WHERE ID = 101");
+            assertCount(statement, "SELECT COUNT(*) FROM PROARC_WF_JOB WHERE ID = 101 AND MILESTONE_ID IS NULL", 1);
+            statement.executeUpdate("DELETE FROM PROARC_WF_MILESTONE WHERE ID = " + second);
+            statement.executeUpdate("DELETE FROM PROARC_WF_JOB WHERE ID = 102");
+            statement.executeUpdate("DELETE FROM PROARC_WF_MILESTONE WHERE ID = " + first);
+        }
+        conn.rollback();
     }
 
     private void assertCount(Statement statement, String query, int expected) throws SQLException {

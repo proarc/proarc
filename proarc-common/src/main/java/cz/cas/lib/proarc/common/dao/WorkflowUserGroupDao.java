@@ -38,6 +38,6 @@ public interface WorkflowUserGroupDao extends Dao {
 
     void removeMember(BigDecimal groupId, Integer userId);
 
-    /** Removes the group and its memberships, preserving users. */
+    /** Removes the group and its memberships only if no job references it. */
     void delete(BigDecimal id);
 }

@@ -145,10 +145,9 @@ public final class EmpireWorkflowLabelDao extends EmpireDao implements WorkflowL
     @Override
     public void delete(BigDecimal id) {
         Objects.requireNonNull(id, "id");
+        requireUnused(table.id, id, db.tableWorkflowJobLabel.labelId,
+                "Label is used by a workflow job and cannot be deleted.");
         DBCommand cmd = db.createCommand();
-        cmd.where(db.tableWorkflowJobLabel.labelId.is(id));
-        db.executeDelete(db.tableWorkflowJobLabel, cmd, getConnection());
-        cmd = db.createCommand();
         cmd.where(table.id.is(id));
         db.executeDelete(table, cmd, getConnection());
     }

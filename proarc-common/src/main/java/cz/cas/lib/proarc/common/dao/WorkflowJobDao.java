@@ -37,6 +37,11 @@ public interface WorkflowJobDao extends Dao {
     /** Replaces or clears the sole group assignment using the supplied optimistic lock. */
     Job assignGroup(BigDecimal jobId, BigDecimal groupId, java.sql.Timestamp timestamp);
 
+    List<Job> findByMilestoneId(BigDecimal milestoneId);
+
+    /** Replaces or clears the sole milestone using the supplied optimistic lock. */
+    Job assignMilestone(BigDecimal jobId, BigDecimal milestoneId, java.sql.Timestamp timestamp);
+
     void update(Job job) throws ConcurrentModificationException;
 
     List<JobView> view(JobFilter filter);

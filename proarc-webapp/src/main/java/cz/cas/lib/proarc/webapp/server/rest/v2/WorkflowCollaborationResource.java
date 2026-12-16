@@ -16,12 +16,14 @@
  */
 package cz.cas.lib.proarc.webapp.server.rest.v2;
 
+import cz.cas.lib.proarc.common.dao.WorkflowItemInUseException;
 import cz.cas.lib.proarc.common.user.UserProfile;
 import cz.cas.lib.proarc.common.workflow.WorkflowCollaborationManager;
 import cz.cas.lib.proarc.common.workflow.WorkflowManager;
 import cz.cas.lib.proarc.common.workflow.model.Job;
 import cz.cas.lib.proarc.common.workflow.model.WorkflowConversation;
 import cz.cas.lib.proarc.common.workflow.model.WorkflowLabel;
+import cz.cas.lib.proarc.common.workflow.model.WorkflowMilestone;
 import cz.cas.lib.proarc.common.workflow.model.WorkflowUserGroup;
 import cz.cas.lib.proarc.webapp.server.rest.ProArcResponse;
 import cz.cas.lib.proarc.webapp.server.rest.SessionContext;
@@ -38,7 +40,9 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import java.math.BigDecimal;
+import java.sql.Date;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.util.Objects;
 import java.util.function.Supplier;
 import java.util.logging.Level;
@@ -71,6 +75,8 @@ public final class WorkflowCollaborationResource {
         }
         try {
             return action.get();
+        } catch (WorkflowItemInUseException ex) {
+            return ProArcResponse.asError(ex.getMessage());
         } catch (RuntimeException ex) {
             LOG.log(Level.WARNING, ex.getMessage(), ex);
             return ProArcResponse.asError(ex);
@@ -229,6 +235,78 @@ public final class WorkflowCollaborationResource {
             @QueryParam("jobId") BigDecimal jobId,
             @QueryParam("timestamp") Long timestamp) {
         return execute(true, () -> new ProArcResponse<>(manager.assignJobGroup(jobId, null, timestamp(timestamp))));
+    }
+
+    private static Date dueDate(String value) {
+        return value == null || value.isBlank() ? null
+                : Date.valueOf(LocalDate.parse(value));
+    }
+
+    @GET
+    @Path("milestones")
+    public ProArcResponse<WorkflowMilestone> getMilestones(@QueryParam("id") BigDecimal id) {
+        return execute(false, () -> new ProArcResponse<>(manager.findMilestones(id)));
+    }
+
+    @POST
+    @Path("milestones")
+    @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
+    public ProArcResponse<WorkflowMilestone> addMilestone(
+            @FormParam("label") String label,
+            @FormParam("hint") String hint,
+            @FormParam("dueDate") String dueDate) {
+        return execute(true, () -> new ProArcResponse<>(
+                manager.saveMilestone(null, null, label, hint, dueDate(dueDate))));
+    }
+
+    @PUT
+    @Path("milestones")
+    @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
+    public ProArcResponse<WorkflowMilestone> updateMilestone(
+            @FormParam("id") BigDecimal id,
+            @FormParam("timestamp") Long timestamp,
+            @FormParam("label") String label,
+            @FormParam("hint") String hint,
+            @FormParam("dueDate") String dueDate) {
+        return execute(true, () -> new ProArcResponse<>(manager.saveMilestone(
+                required(id, "id"), timestamp(timestamp), label, hint, dueDate(dueDate))));
+    }
+
+    @DELETE
+    @Path("milestones")
+    public ProArcResponse<WorkflowMilestone> deleteMilestone(@QueryParam("id") BigDecimal id) {
+        return execute(true, () -> new ProArcResponse<>(manager.deleteMilestone(required(id, "id"))));
+    }
+
+    @GET
+    @Path("milestones/jobs")
+    public ProArcResponse<Job> getMilestoneJobs(@QueryParam("milestoneId") BigDecimal milestoneId) {
+        return execute(false, () -> new ProArcResponse<>(manager.findMilestoneJobs(milestoneId)));
+    }
+
+    @GET
+    @Path("jobs/milestone")
+    public ProArcResponse<WorkflowMilestone> getJobMilestone(@QueryParam("jobId") BigDecimal jobId) {
+        return execute(false, () -> new ProArcResponse<>(manager.findJobMilestone(jobId)));
+    }
+
+    @PUT
+    @Path("jobs/milestone")
+    @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
+    public ProArcResponse<Job> assignJobMilestone(
+            @FormParam("jobId") BigDecimal jobId,
+            @FormParam("milestoneId") BigDecimal milestoneId,
+            @FormParam("timestamp") Long timestamp) {
+        return execute(true, () -> new ProArcResponse<>(manager.assignJobMilestone(
+                jobId, required(milestoneId, "milestoneId"), timestamp(timestamp))));
+    }
+
+    @DELETE
+    @Path("jobs/milestone")
+    public ProArcResponse<Job> removeJobMilestone(
+            @QueryParam("jobId") BigDecimal jobId,
+            @QueryParam("timestamp") Long timestamp) {
+        return execute(true, () -> new ProArcResponse<>(manager.assignJobMilestone(jobId, null, timestamp(timestamp))));
     }
 
     @GET
