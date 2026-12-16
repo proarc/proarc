@@ -17,6 +17,7 @@
 package cz.cas.lib.proarc.webapp.server.rest.v2;
 
 import cz.cas.lib.proarc.common.notification.Notification;
+import cz.cas.lib.proarc.common.notification.NotificationPreferences;
 import cz.cas.lib.proarc.common.user.UserProfile;
 import cz.cas.lib.proarc.common.workflow.WorkflowCollaborationManager;
 import cz.cas.lib.proarc.common.workflow.WorkflowManager;
@@ -68,14 +69,30 @@ public final class NotificationResource {
 
     @GET
     public ProArcResponse<Notification> getNotifications(
-            @QueryParam("state") Notification.State state) {
-        return execute(() -> new ProArcResponse<>(manager.findNotifications(user.getId(), state)));
+            @QueryParam("state") Notification.State state,
+            @QueryParam("group") Notification.Group group) {
+        return execute(() -> new ProArcResponse<>(manager.findNotifications(user.getId(), state, group)));
     }
 
     @GET
     @Path("unread")
     public ProArcResponse<Integer> getUnreadCount() {
         return execute(() -> new ProArcResponse<>(manager.countUnread(user.getId())));
+    }
+
+    @GET
+    @Path("preferences")
+    public ProArcResponse<NotificationPreferences> getPreferences() {
+        return execute(() -> new ProArcResponse<>(manager.getNotificationPreferences(user.getId())));
+    }
+
+    @PUT
+    @Path("preferences")
+    @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
+    public ProArcResponse<NotificationPreferences> savePreferences(
+            @FormParam("komentarWf") Boolean workflow,
+            @FormParam("obecnyChat") Boolean chat) {
+        return execute(() -> new ProArcResponse<>(manager.saveNotificationPreferences(user.getId(), workflow, chat)));
     }
 
     @PUT
@@ -88,7 +105,7 @@ public final class NotificationResource {
 
     @PUT
     @Path("readAll")
-    public ProArcResponse<Integer> markAllRead() {
-        return execute(() -> new ProArcResponse<>(manager.markAllRead(user.getId())));
+    public ProArcResponse<Integer> markAllRead(@QueryParam("group") Notification.Group group) {
+        return execute(() -> new ProArcResponse<>(manager.markAllRead(user.getId(), group)));
     }
 }

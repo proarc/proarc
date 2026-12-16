@@ -9632,6 +9632,37 @@
         }
       }
     },
+    "/user/directory": {
+      "get": {
+        "tags": [
+          "User"
+        ],
+        "operationId": "getDirectory",
+        "summary": "List display names of all users for conversations",
+        "description": "Requires authentication. Returns all users across organizations, including for non-administrators. Exposes only userId, name, forename, surname and organization for resolving conversation authors. GET /user retains its organization and administrator rules.",
+        "responses": {
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccessForbidden"
+          },
+          "503": {
+            "$ref": "#/components/responses/AuthenticationUnavailable"
+          },
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDirectoryResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/user": {
       "delete": {
         "tags": [
@@ -13260,6 +13291,70 @@
         }
       }
     },
+    "/notification/preferences": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "getPreferences",
+        "summary": "Get notification preferences",
+        "description": "Requires authentication. Returns preferences of the authenticated user. Missing preferences default to enabled. System notifications are always enabled.",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferencesResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "savePreferences",
+        "summary": "Save notification preferences",
+        "description": "Requires authentication. Updates only the authenticated user. Both optional-group booleans are required. System notifications cannot be disabled. Existing notifications are retained.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "komentarWf",
+                  "obecnyChat"
+                ],
+                "properties": {
+                  "komentarWf": {
+                    "type": "boolean"
+                  },
+                  "obecnyChat": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferencesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/notification": {
       "get": {
         "tags": [
@@ -13267,7 +13362,7 @@
         ],
         "operationId": "getNotifications",
         "summary": "getNotifications",
-        "description": "Requires authentication. Operates only on the authenticated recipient. ",
+        "description": "Requires authentication. Operates only on the authenticated recipient. Optional state and group filters can be combined; omit group to return all groups.",
         "responses": {
           "default": {
             "description": "ProArc response; inspect response.status for application errors.",
@@ -13290,6 +13385,20 @@
               "enum": [
                 "UNREAD",
                 "READ"
+              ]
+            }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "description": "Select one notification group; omit to return all groups.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "komentarWf",
+                "obecnyChat",
+                "system"
               ]
             }
           }
@@ -13365,7 +13474,7 @@
         ],
         "operationId": "markAllRead",
         "summary": "markAllRead",
-        "description": "Requires authentication. Operates only on the authenticated recipient. ",
+        "description": "Requires authentication. Marks unread notifications belonging to the authenticated recipient as read. Optional group restricts the update to one notification group; omit to mark all groups. Returns the number of updated notifications.",
         "responses": {
           "default": {
             "description": "ProArc response; inspect response.status for application errors.",
@@ -13373,6 +13482,117 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/IntegerCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "komentarWf",
+                "obecnyChat",
+                "system"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/chat": {
+      "get": {
+        "tags": [
+          "Chat"
+        ],
+        "operationId": "getMessages",
+        "summary": "Get general chat messages",
+        "description": "Requires authentication. Without a cursor returns the latest messages. beforeId selects the preceding page; afterId selects the next new messages. Cursors are exclusive and mutually exclusive. Every page is ordered by ascending ID. An empty page means no more messages in that direction.",
+        "parameters": [
+          {
+            "name": "afterId",
+            "in": "query",
+            "required": false,
+            "description": "Fetch messages with IDs greater than this cursor, oldest first. Cannot be combined with beforeId.",
+            "schema": {
+              "type": "number",
+              "multipleOf": 1,
+              "minimum": 0
+            }
+          },
+          {
+            "name": "beforeId",
+            "in": "query",
+            "required": false,
+            "description": "Fetch the latest messages with IDs smaller than this cursor. Cannot be combined with afterId.",
+            "schema": {
+              "type": "number",
+              "multipleOf": 1,
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowConversationCollaborationResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Chat"
+        ],
+        "operationId": "addMessage",
+        "summary": "Post a general chat message",
+        "description": "Requires authentication. Author is taken from the authenticated session. Notifies all other users. Messages cannot be edited.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "comment"
+                ],
+                "properties": {
+                  "comment": {
+                    "type": "string",
+                    "description": "Nonblank message text."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowConversationCollaborationResponse"
                 }
               }
             }
@@ -13402,6 +13622,95 @@
       }
     },
     "schemas": {
+      "NotificationPreferences": {
+        "type": "object",
+        "properties": {
+          "komentarWf": {
+            "type": "boolean",
+            "default": true
+          },
+          "obecnyChat": {
+            "type": "boolean",
+            "default": true
+          },
+          "system": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "readOnly": true,
+            "default": true
+          }
+        }
+      },
+      "NotificationPreferencesResponse": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CollaborationResponseMetadata"
+              }
+            ],
+            "properties": {
+              "data": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/NotificationPreferences"
+                }
+              }
+            }
+          }
+        }
+      },
+      "UserDirectoryEntry": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "forename": {
+            "type": "string",
+            "nullable": true
+          },
+          "surname": {
+            "type": "string",
+            "nullable": true
+          },
+          "organization": {
+            "type": "string",
+            "nullable": true,
+            "description": "Organization of the author; may be unassigned."
+          }
+        }
+      },
+      "UserDirectoryResponse": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CollaborationResponseMetadata"
+              }
+            ],
+            "properties": {
+              "data": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/UserDirectoryEntry"
+                }
+              }
+            }
+          }
+        }
+      },
       "ArchivInfo": {
         "type": "object",
         "description": "Latest archive submission persisted as archivInfo in RELS-EXT. Replaced on a new upload; no history, credentials or signed upload URLs.",
@@ -21837,7 +22146,8 @@
             "type": "string"
           },
           "jobId": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "userId": {
             "type": "integer"
@@ -21861,16 +22171,26 @@
               "READ"
             ]
           },
+          "group": {
+            "type": "string",
+            "enum": [
+              "komentarWf",
+              "obecnyChat",
+              "system"
+            ]
+          },
           "label": {
             "type": "string"
           },
           "jobId": {
+            "nullable": true,
             "type": "number"
           },
           "userId": {
             "type": "integer"
           },
           "conversationId": {
+            "nullable": true,
             "type": "number"
           }
         }

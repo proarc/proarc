@@ -18,6 +18,10 @@ package cz.cas.lib.proarc.common.dao.empiredb;
 
 import cz.cas.lib.proarc.common.dao.NotificationDao;
 import cz.cas.lib.proarc.common.notification.Notification;
+import cz.cas.lib.proarc.common.notification.NotificationPreferences;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.util.Collections;
@@ -40,7 +44,40 @@ public final class EmpireNotificationDao extends EmpireDao implements Notificati
     public Notification create() {
         Notification notification = new Notification();
         notification.setState(Notification.State.UNREAD);
+        notification.setGroup(Notification.Group.komentarWf);
         return notification;
+    }
+
+    @Override
+    public NotificationPreferences getPreferences(Integer userId) {
+        Objects.requireNonNull(userId, "userId");
+        try (PreparedStatement query = getConnection().prepareStatement(
+                "SELECT WORKFLOW_ENABLED, CHAT_ENABLED FROM PROARC_NOTIFICATION_PREFERENCE WHERE USER_ID = ?")) {
+            query.setInt(1, userId);
+            try (ResultSet row = query.executeQuery()) {
+                return row.next() ? new NotificationPreferences(row.getBoolean(1), row.getBoolean(2))
+                        : NotificationPreferences.defaults();
+            }
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Cannot read notification preferences", ex);
+        }
+    }
+
+    @Override
+    public void savePreferences(Integer userId, NotificationPreferences preferences) {
+        Objects.requireNonNull(userId, "userId");
+        Objects.requireNonNull(preferences, "preferences");
+        try (PreparedStatement query = getConnection().prepareStatement(
+                "INSERT INTO PROARC_NOTIFICATION_PREFERENCE (USER_ID, WORKFLOW_ENABLED, CHAT_ENABLED) VALUES (?, ?, ?) "
+                        + "ON CONFLICT (USER_ID) DO UPDATE SET WORKFLOW_ENABLED = EXCLUDED.WORKFLOW_ENABLED, "
+                        + "CHAT_ENABLED = EXCLUDED.CHAT_ENABLED")) {
+            query.setInt(1, userId);
+            query.setBoolean(2, preferences.komentarWf());
+            query.setBoolean(3, preferences.obecnyChat());
+            query.executeUpdate();
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Cannot save notification preferences", ex);
+        }
     }
 
     @Override
@@ -50,17 +87,33 @@ public final class EmpireNotificationDao extends EmpireDao implements Notificati
             throw new IllegalArgumentException("Only new notifications can be inserted.");
         }
         Objects.requireNonNull(notification.getUserId(), "userId");
-        Objects.requireNonNull(notification.getJobId(), "jobId");
-        Objects.requireNonNull(notification.getConversationId(), "conversationId");
+        Objects.requireNonNull(notification.getGroup(), "group");
+        if (notification.getGroup() == Notification.Group.komentarWf) {
+            Objects.requireNonNull(notification.getJobId(), "jobId");
+            Objects.requireNonNull(notification.getConversationId(), "conversationId");
+        } else if (notification.getGroup() == Notification.Group.obecnyChat) {
+            Objects.requireNonNull(notification.getConversationId(), "conversationId");
+            if (notification.getJobId() != null) {
+                throw new IllegalArgumentException("General chat notifications cannot reference a workflow job.");
+            }
+        } else if (notification.getJobId() != null || notification.getConversationId() != null) {
+            throw new IllegalArgumentException("System notifications cannot reference a job or message.");
+        }
         if (notification.getLabel() == null || notification.getLabel().isBlank()) {
             throw new IllegalArgumentException("Notification text is required.");
         }
         DBRecord message = new DBRecord();
         DBRecord record = new DBRecord();
         try {
-            message.read(db.tableWorkflowConversation, notification.getConversationId(), getConnection());
-            if (notification.getJobId().compareTo(message.getDecimal(db.tableWorkflowConversation.jobId)) != 0) {
-                throw new IllegalArgumentException("The message does not belong to the notification job.");
+            if (notification.getConversationId() != null) {
+                message.read(db.tableWorkflowConversation, notification.getConversationId(), getConnection());
+                BigDecimal messageJobId = message.isNull(db.tableWorkflowConversation.jobId)
+                        ? null : message.getDecimal(db.tableWorkflowConversation.jobId);
+                if (notification.getGroup() == Notification.Group.komentarWf
+                        ? messageJobId == null || notification.getJobId().compareTo(messageJobId) != 0
+                        : messageJobId != null) {
+                    throw new IllegalArgumentException("The message does not belong to the notification job or chat.");
+                }
             }
             record.create(table);
             notification.setTimestamp(new Timestamp(System.currentTimeMillis()));
@@ -87,13 +140,16 @@ public final class EmpireNotificationDao extends EmpireDao implements Notificati
     }
 
     @Override
-    public List<Notification> findByUserId(Integer userId, Notification.State state) {
+    public List<Notification> findByUserId(Integer userId, Notification.State state, Notification.Group group) {
         Objects.requireNonNull(userId, "userId");
         BeanResult<Notification> beans = new BeanResult<>(Notification.class, table);
         DBCommand cmd = beans.getCommand();
         cmd.where(table.userId.is(userId));
         if (state != null) {
             cmd.where(table.state.is(state.name()));
+        }
+        if (group != null) {
+            cmd.where(table.group.is(group.name()));
         }
         cmd.orderBy(table.timestamp, true);
         cmd.orderBy(table.id, true);
@@ -117,6 +173,18 @@ public final class EmpireNotificationDao extends EmpireDao implements Notificati
     }
 
     @Override
+    public boolean hasSystemNotification(Integer userId, String label) {
+        Objects.requireNonNull(userId, "userId");
+        Objects.requireNonNull(label, "label");
+        DBCommand cmd = db.createCommand();
+        cmd.select(table.id.count());
+        cmd.where(table.userId.is(userId));
+        cmd.where(table.group.is(Notification.Group.system.name()));
+        cmd.where(table.label.is(label));
+        return db.querySingleInt(cmd, 0, getConnection()) > 0;
+    }
+
+    @Override
     public boolean markRead(BigDecimal id, Integer userId) {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(userId, "userId");
@@ -129,12 +197,15 @@ public final class EmpireNotificationDao extends EmpireDao implements Notificati
     }
 
     @Override
-    public int markAllRead(Integer userId) {
+    public int markAllRead(Integer userId, Notification.Group group) {
         Objects.requireNonNull(userId, "userId");
         DBCommand cmd = db.createCommand();
         cmd.set(table.state.to(Notification.State.READ.name()));
         cmd.where(table.userId.is(userId));
         cmd.where(table.state.is(Notification.State.UNREAD.name()));
+        if (group != null) {
+            cmd.where(table.group.is(group.name()));
+        }
         return db.executeUpdate(cmd, getConnection());
     }
 }

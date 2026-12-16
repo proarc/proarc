@@ -25,11 +25,23 @@ public interface WorkflowConversationDao extends Dao {
     WorkflowConversation create();
 
     /**
-     * Inserts a new immutable message and notifies distinct previous authors except its author.
+     * Inserts a new immutable message. A null jobId denotes the general chat.
+     * Notifies previous job authors, or all other users for the general chat.
      * Uses the caller's transaction, which must be committed or rolled back by the caller.
      * The message ID and creation time are assigned on insertion.
      */
     void append(WorkflowConversation message);
+
+    default List<WorkflowConversation> findChatMessages(BigDecimal afterId, int limit) {
+        return findChatMessages(afterId, null, limit);
+    }
+
+    /**
+     * General chat only, oldest first within the page. Without a cursor, selects the latest messages.
+     * Exclusive beforeId selects the preceding page; exclusive afterId selects the next new messages.
+     * Only one cursor may be supplied.
+     */
+    List<WorkflowConversation> findChatMessages(BigDecimal afterId, BigDecimal beforeId, int limit);
 
     WorkflowConversation find(BigDecimal id);
 

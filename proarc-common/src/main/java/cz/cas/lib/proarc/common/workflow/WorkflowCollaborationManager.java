@@ -22,6 +22,7 @@ import cz.cas.lib.proarc.common.dao.Transaction;
 import cz.cas.lib.proarc.common.dao.WorkflowUserGroupDao;
 import cz.cas.lib.proarc.common.dao.WorkflowLabelDao;
 import cz.cas.lib.proarc.common.notification.Notification;
+import cz.cas.lib.proarc.common.notification.NotificationPreferences;
 import cz.cas.lib.proarc.common.workflow.model.Job;
 import cz.cas.lib.proarc.common.workflow.model.WorkflowConversation;
 import cz.cas.lib.proarc.common.workflow.model.WorkflowLabel;
@@ -212,6 +213,7 @@ public final class WorkflowCollaborationManager {
 
     /** Author is supplied by the authenticated caller, never by client form data. */
     public WorkflowConversation appendComment(BigDecimal jobId, Integer authorId, String comment) {
+        Objects.requireNonNull(jobId, "jobId");
         return transaction(true, tx -> {
             var dao = bind(factory.createWorkflowConversationDao(), tx);
             WorkflowConversation message = dao.create();
@@ -224,11 +226,65 @@ public final class WorkflowCollaborationManager {
     }
 
     public List<Notification> findNotifications(Integer userId, Notification.State state) {
-        return transaction(false, tx -> bind(factory.createNotificationDao(), tx).findByUserId(userId, state));
+        return findNotifications(userId, state, null);
+    }
+
+    public List<Notification> findNotifications(Integer userId, Notification.State state, Notification.Group group) {
+        return transaction(false, tx -> bind(factory.createNotificationDao(), tx).findByUserId(userId, state, group));
+    }
+
+    public List<WorkflowConversation> findChatMessages(BigDecimal afterId, int limit) {
+        return findChatMessages(afterId, null, limit);
+    }
+
+    public List<WorkflowConversation> findChatMessages(BigDecimal afterId, BigDecimal beforeId, int limit) {
+        return transaction(false, tx -> bind(factory.createWorkflowConversationDao(), tx)
+                .findChatMessages(afterId, beforeId, limit));
+    }
+
+    /** The caller supplies the authenticated user's ID. */
+    public WorkflowConversation appendChatMessage(Integer authorId, String comment) {
+        return transaction(true, tx -> {
+            WorkflowConversation message = new WorkflowConversation();
+            message.setUserId(authorId);
+            message.setComment(comment);
+            bind(factory.createWorkflowConversationDao(), tx).append(message);
+            return message;
+        });
     }
 
     public int countUnread(Integer userId) {
         return transaction(false, tx -> bind(factory.createNotificationDao(), tx).countUnread(userId));
+    }
+
+    public NotificationPreferences getNotificationPreferences(Integer userId) {
+        return transaction(false, tx -> bind(factory.createNotificationDao(), tx).getPreferences(userId));
+    }
+
+    public NotificationPreferences saveNotificationPreferences(Integer userId, Boolean workflow, Boolean chat) {
+        Objects.requireNonNull(workflow, "komentarWf");
+        Objects.requireNonNull(chat, "obecnyChat");
+        NotificationPreferences preferences = new NotificationPreferences(workflow, chat);
+        return transaction(true, tx -> {
+            bind(factory.createNotificationDao(), tx).savePreferences(userId, preferences);
+            return preferences;
+        });
+    }
+
+    public void notifySystem(List<Integer> recipients, String label) {
+        transaction(true, tx -> {
+            var dao = bind(factory.createNotificationDao(), tx);
+            for (Integer userId : recipients) {
+                if (!dao.hasSystemNotification(userId, label)) {
+                    Notification notification = dao.create();
+                    notification.setGroup(Notification.Group.system);
+                    notification.setUserId(userId);
+                    notification.setLabel(label);
+                    dao.insert(notification);
+                }
+            }
+            return null;
+        });
     }
 
     public boolean markRead(BigDecimal id, Integer userId) {
@@ -236,6 +292,10 @@ public final class WorkflowCollaborationManager {
     }
 
     public int markAllRead(Integer userId) {
-        return transaction(true, tx -> bind(factory.createNotificationDao(), tx).markAllRead(userId));
+        return markAllRead(userId, null);
+    }
+
+    public int markAllRead(Integer userId, Notification.Group group) {
+        return transaction(true, tx -> bind(factory.createNotificationDao(), tx).markAllRead(userId, group));
     }
 }

@@ -24,6 +24,7 @@ public class WorkflowConversation {
     private BigDecimal id;
     private Timestamp created;
     private String comment;
+    /** Null for a message in the general chat. */
     private BigDecimal jobId;
     private Integer userId;
 

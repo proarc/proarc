@@ -261,6 +261,68 @@ public class ProarcDatabaseTest {
         conn.rollback();
     }
 
+    @Test
+    public void testUpgradeFromVersion25PreservesNotificationAndAllowsSystemWithoutJob() throws Exception {
+        dropSchema(schema);
+        new ProarcDatabaseV25().init(emireCfg);
+        try (Connection conn = emireCfg.getConnection(); Statement statement = conn.createStatement()) {
+            statement.executeUpdate("INSERT INTO PROARC_USERS (USERID, USERNAME, SURNAME, HOME) "
+                    + "VALUES (101, 'existing', 'Existing', 'existing')");
+            statement.executeUpdate("INSERT INTO PROARC_WF_JOB (ID, PROFILE_NAME, STATE, PRIORITY, LABEL, CREATED) "
+                    + "VALUES (101, 'test', 'OPEN', 1, 'Existing job', CURRENT_TIMESTAMP)");
+            statement.executeUpdate("INSERT INTO PROARC_WF_CONVERSATION (ID, COMMENT, JOB_ID, USER_ID) "
+                    + "VALUES (101, 'Existing comment', 101, 101)");
+            statement.executeUpdate("INSERT INTO PROARC_NOTIFICATION (LABEL, JOB_ID, USER_ID, CONVERSATION_ID) "
+                    + "VALUES ('Existing notification', 101, 101, 101)");
+            conn.commit();
+        }
+        schema.init(emireCfg);
+        schema.init(emireCfg);
+        try (Connection conn = emireCfg.getConnection(); Statement statement = conn.createStatement()) {
+            assertCount(statement, "SELECT COUNT(*) FROM PROARC_NOTIFICATION WHERE NOTIFICATION_GROUP = 'komentarWf' "
+                    + "AND LABEL = 'Existing notification' AND JOB_ID = 101 AND CONVERSATION_ID = 101", 1);
+            statement.executeUpdate("INSERT INTO PROARC_WF_CONVERSATION (ID, COMMENT, JOB_ID, USER_ID) "
+                    + "VALUES (102, 'General message', NULL, 101)");
+            statement.executeUpdate("INSERT INTO PROARC_NOTIFICATION (LABEL, USER_ID, NOTIFICATION_GROUP, CONVERSATION_ID) "
+                    + "VALUES ('Disk full', 101, 'system', NULL), ('General chat', 101, 'obecnyChat', 102)");
+            assertCount(statement, "SELECT COUNT(*) FROM PROARC_NOTIFICATION WHERE JOB_ID IS NULL "
+                    + "AND CONVERSATION_ID IS NULL", 1);
+            assertCount(statement, "SELECT COUNT(*) FROM PROARC_NOTIFICATION WHERE JOB_ID IS NULL "
+                    + "AND CONVERSATION_ID = 102 AND NOTIFICATION_GROUP = 'obecnyChat'", 1);
+        }
+    }
+
+    @Test
+    public void testUpgradeFromVersion26CreatesPreferencesWithEnabledDefaults() throws Exception {
+        dropSchema(schema);
+        new ProarcDatabaseV26().init(emireCfg);
+        try (Connection conn = emireCfg.getConnection(); Statement statement = conn.createStatement()) {
+            assertEquals(26, ProarcDatabase.schemaExists(schema, conn));
+            statement.executeUpdate("INSERT INTO PROARC_USERS (USERID, USERNAME, SURNAME, HOME) "
+                    + "VALUES (101, 'existing', 'Existing', 'existing')");
+            conn.commit();
+        }
+        schema.init(emireCfg);
+        try (Connection conn = emireCfg.getConnection(); Statement statement = conn.createStatement()) {
+            assertEquals(27, ProarcDatabase.schemaExists(schema, conn));
+            assertCount(statement, "SELECT COUNT(*) FROM PROARC_USERS WHERE USERID = 101", 1);
+            assertCount(statement, "SELECT COUNT(*) FROM PROARC_NOTIFICATION_PREFERENCE", 0);
+            statement.executeUpdate("INSERT INTO PROARC_NOTIFICATION_PREFERENCE (USER_ID) VALUES (101)");
+            try (ResultSet row = statement.executeQuery(
+                    "SELECT WORKFLOW_ENABLED, CHAT_ENABLED FROM PROARC_NOTIFICATION_PREFERENCE WHERE USER_ID = 101")) {
+                assertTrue(row.next());
+                assertTrue(row.getBoolean(1));
+                assertTrue(row.getBoolean(2));
+            }
+            statement.executeUpdate("UPDATE PROARC_NOTIFICATION_PREFERENCE SET CHAT_ENABLED = FALSE WHERE USER_ID = 101");
+            conn.commit();
+        }
+        schema.init(emireCfg);
+        try (Connection conn = emireCfg.getConnection(); Statement statement = conn.createStatement()) {
+            assertCount(statement, "SELECT COUNT(*) FROM PROARC_NOTIFICATION_PREFERENCE WHERE CHAT_ENABLED = FALSE", 1);
+        }
+    }
+
     private void assertCount(Statement statement, String query, int expected) throws SQLException {
         try (ResultSet result = statement.executeQuery(query)) {
             assertTrue(result.next());

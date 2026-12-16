@@ -62,6 +62,10 @@ public class EmpireUserDao extends EmpireDao implements UserDao {
 
         deleteConnectiogTableGroupUser(userId);
 
+        DBCommand preferences = db.createCommand();
+        preferences.where(db.tableNotificationPreference.userId.is(userId));
+        db.executeDelete(db.tableNotificationPreference, preferences, getConnection());
+
         Connection c = getConnection();
         DBCommand cmd = db.createCommand();
         cmd.where(db.tableUser.id.is(userId));

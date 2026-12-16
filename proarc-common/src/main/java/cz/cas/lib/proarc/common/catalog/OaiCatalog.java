@@ -140,7 +140,7 @@ public class OaiCatalog implements BibliographicCatalog {
                 if (marcResult != null) {
                     DOMSource source = new DOMSource(marcResult.getNode());
 
-                    if (LOG.isLoggable(Level.FINE)) {
+//                    if (LOG.isLoggable(Level.FINE)) {
                         StringWriter writer = new StringWriter();
                         TransformerFactory tf = TransformerFactory.newDefaultInstance();
                         Transformer transformer = tf.newTransformer();
@@ -149,7 +149,7 @@ public class OaiCatalog implements BibliographicCatalog {
 
                         transformer.transform(source, new StreamResult(writer));
                         LOG.fine(writer.toString());
-                    }
+//                    }
                     MetadataItem item = createResponse(0, source, locale);
                     result.add(item);
                 }

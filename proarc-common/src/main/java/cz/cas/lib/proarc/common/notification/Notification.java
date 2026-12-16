@@ -24,14 +24,16 @@ public class Notification {
 
     public enum State { UNREAD, READ }
 
+    public enum Group { komentarWf, obecnyChat, system }
+
     private BigDecimal id;
     private Timestamp timestamp;
     private State state;
+    private Group group;
     private String label;
     private BigDecimal jobId;
     private Integer userId;
     private BigDecimal conversationId;
-
     public BigDecimal getId() {
         return id;
     }
@@ -58,6 +60,23 @@ public class Notification {
 
     public String getLabel() {
         return label;
+    }
+
+    public Group getGroup() {
+        return group;
+    }
+
+    public void setGroup(Group group) {
+        this.group = group;
+    }
+
+    @JsonIgnore
+    public String getGroupAsString() {
+        return group == null ? null : group.name();
+    }
+
+    public void setGroupAsString(String group) {
+        this.group = group == null ? null : Group.valueOf(group);
     }
 
     public void setLabel(String label) {

@@ -178,6 +178,7 @@ public class EmpireWorkflowCollaborationDaoTest {
         Notification newest = inbox.get(0);
         assertEquals(third.getId(), newest.getConversationId());
         assertEquals(JOB, newest.getJobId());
+        assertEquals(Notification.Group.komentarWf, newest.getGroup());
         assertTrue(newest.getLabel().contains("New participant"));
         assertTrue(newest.getLabel().contains("1"));
         assertEquals(second.getId(), inbox.get(1).getConversationId());
@@ -361,6 +362,85 @@ public class EmpireWorkflowCollaborationDaoTest {
         assertEquals(0, manager.countUnread(1));
         assertThrows(RuntimeException.class, () -> manager.appendComment(JOB, 999, "Invalid author"));
         assertEquals(2, manager.findConversation(JOB).size());
+    }
+
+    @Test
+    public void bulkReadRestrictsRecipientAndGroupAndSkipsAlreadyReadNotifications() {
+        append(JOB, 1, "First comment");
+        append(JOB, 2, "Reply");
+        append(null, 2, "General chat");
+        tx.commit();
+        WorkflowCollaborationManager manager = new WorkflowCollaborationManager(factory);
+        manager.notifySystem(List.of(1, 2), "First disk warning");
+        manager.notifySystem(List.of(1, 2), "Second disk warning");
+        assertEquals(4, manager.countUnread(1));
+        Notification alreadyRead = manager.findNotifications(1, null, Notification.Group.system).get(0);
+        assertTrue(manager.markRead(alreadyRead.getId(), 1));
+        Timestamp sentAt = alreadyRead.getTimestamp();
+
+        assertEquals(1, manager.markAllRead(1, Notification.Group.system));
+        assertEquals(0, manager.markAllRead(1, Notification.Group.system));
+        assertEquals(2, manager.findNotifications(1, Notification.State.READ, Notification.Group.system).size());
+        assertEquals(2, manager.countUnread(1));
+        assertEquals(2, manager.countUnread(2));
+        assertEquals(sentAt, notifications.find(alreadyRead.getId(), 1).getTimestamp());
+
+        assertEquals(1, manager.markAllRead(1, Notification.Group.obecnyChat));
+        assertEquals(1, manager.countUnread(1));
+        assertEquals(1, manager.markAllRead(1, Notification.Group.komentarWf));
+        assertEquals(0, manager.countUnread(1));
+        assertEquals(2, manager.countUnread(2));
+        assertEquals(1, manager.countUnread(4));
+
+        append(null, 2, "Another chat message");
+        tx.commit();
+        manager.notifySystem(List.of(1), "Third disk warning");
+        assertEquals(2, manager.markAllRead(1));
+        assertEquals(0, manager.markAllRead(1));
+        assertEquals(0, manager.countUnread(1));
+        assertEquals(2, manager.countUnread(2));
+    }
+
+    @Test
+    public void preferencesPersistAndSuppressOnlyNewOptionalNotifications() {
+        WorkflowCollaborationManager manager = new WorkflowCollaborationManager(factory);
+        assertTrue(manager.getNotificationPreferences(1).komentarWf());
+        assertTrue(manager.getNotificationPreferences(1).obecnyChat());
+        assertTrue(manager.getNotificationPreferences(1).isSystem());
+        manager.saveNotificationPreferences(1, false, true);
+        append(JOB, 1, "First");
+        append(JOB, 2, "Reply");
+        append(null, 2, "Chat");
+        tx.commit();
+        manager.notifySystem(List.of(1), "System warning");
+        assertEquals(0, manager.findNotifications(1, null, Notification.Group.komentarWf).size());
+        assertEquals(1, manager.findNotifications(1, null, Notification.Group.obecnyChat).size());
+        assertEquals(1, manager.findNotifications(1, null, Notification.Group.system).size());
+        assertEquals(1, manager.findNotifications(3, null, Notification.Group.obecnyChat).size());
+
+        manager.saveNotificationPreferences(1, true, false);
+        append(JOB, 2, "Workflow enabled again");
+        append(null, 2, "Chat disabled now");
+        tx.commit();
+        assertEquals(1, manager.findNotifications(1, null, Notification.Group.komentarWf).size());
+        assertEquals(1, manager.findNotifications(1, null, Notification.Group.obecnyChat).size());
+        assertFalse(new WorkflowCollaborationManager(factory).getNotificationPreferences(1).obecnyChat());
+
+        manager.saveNotificationPreferences(1, false, false);
+        append(JOB, 2, "Muted workflow");
+        append(null, 2, "Muted chat");
+        tx.commit();
+        manager.notifySystem(List.of(1), "Another system warning");
+        assertEquals(1, manager.findNotifications(1, null, Notification.Group.komentarWf).size());
+        assertEquals(1, manager.findNotifications(1, null, Notification.Group.obecnyChat).size());
+        assertEquals(2, manager.findNotifications(1, null, Notification.Group.system).size());
+        assertEquals(4, manager.findConversation(JOB).size());
+        assertEquals(3, manager.findChatMessages(null, 10).size());
+        assertTrue(manager.getNotificationPreferences(2).komentarWf());
+        assertTrue(manager.getNotificationPreferences(2).obecnyChat());
+        assertThrows(NullPointerException.class, () -> manager.saveNotificationPreferences(1, null, true));
+        assertThrows(RuntimeException.class, () -> manager.saveNotificationPreferences(999, false, false));
+        assertFalse(manager.getNotificationPreferences(1).komentarWf());
     }
 
     private WorkflowLabel label(String name) {

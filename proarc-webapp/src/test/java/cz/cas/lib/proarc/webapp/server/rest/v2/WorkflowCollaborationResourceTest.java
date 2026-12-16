@@ -123,6 +123,7 @@ class WorkflowCollaborationResourceTest {
                 case "findByUserId":
                     assertEquals(42, args[0]);
                     assertEquals(Notification.State.UNREAD, args[1]);
+                    assertEquals(Notification.Group.system, args[2]);
                     return List.of();
                 case "markRead":
                     assertEquals(BigDecimal.ONE, args[0]);
@@ -135,8 +136,8 @@ class WorkflowCollaborationResourceTest {
         NotificationResource resource = new NotificationResource(user, manager);
         assertEquals(List.of(3), resource.getUnreadCount().getData());
         assertEquals(List.of(false), resource.markRead(BigDecimal.ONE).getData());
-        assertEquals(List.of(3), resource.markAllRead().getData());
-        assertTrue(resource.getNotifications(Notification.State.UNREAD).getData().isEmpty());
+        assertEquals(List.of(3), resource.markAllRead(null).getData());
+        assertTrue(resource.getNotifications(Notification.State.UNREAD, Notification.Group.system).getData().isEmpty());
         WorkflowCollaborationResource collaboration = new WorkflowCollaborationResource(user, manager);
         int before = commits;
         assertEquals(-1, collaboration.addGroup("Denied", null, null).getStatus());
@@ -154,18 +155,146 @@ class WorkflowCollaborationResourceTest {
     }
 
     @Test
+    void bulkReadUsesAuthenticatedRecipientAndForwardsOptionalGroup() {
+        for (Notification.Group group : new Notification.Group[]{null, Notification.Group.system,
+                Notification.Group.obecnyChat, Notification.Group.komentarWf}) {
+            NotificationDao dao = proxy(NotificationDao.class, (method, args) -> {
+                switch (method.getName()) {
+                    case "setTransaction": return null;
+                    case "markAllRead":
+                        assertEquals(42, args[0]);
+                        assertEquals(group, args[1]);
+                        return 2;
+                    default: throw new AssertionError(method.getName());
+                }
+            });
+            var response = new NotificationResource(user, manager(dao)).markAllRead(group);
+            assertEquals(0, response.getStatus());
+            assertEquals(List.of(2), response.getData());
+        }
+        assertEquals(4, commits);
+    }
+
+    @Test
+    void notificationPreferencesUseSessionUserAndSystemCannotBeDisabled() throws Exception {
+        NotificationDao dao = proxy(NotificationDao.class, (method, args) -> {
+            switch (method.getName()) {
+                case "setTransaction": return null;
+                case "getPreferences":
+                    assertEquals(42, args[0]);
+                    return cz.cas.lib.proarc.common.notification.NotificationPreferences.defaults();
+                case "savePreferences":
+                    assertEquals(42, args[0]);
+                    var preferences = (cz.cas.lib.proarc.common.notification.NotificationPreferences) args[1];
+                    assertFalse(preferences.komentarWf());
+                    assertFalse(preferences.obecnyChat());
+                    assertTrue(preferences.isSystem());
+                    return null;
+                default: throw new AssertionError(method.getName());
+            }
+        });
+        NotificationResource resource = new NotificationResource(user, manager(dao));
+        assertTrue(resource.getPreferences().getData().get(0).komentarWf());
+        var saved = resource.savePreferences(false, false);
+        assertEquals(0, saved.getStatus());
+        assertEquals(1, commits);
+        assertEquals(-1, resource.savePreferences(null, true).getStatus());
+        assertEquals(1, commits);
+        var mapper = new JacksonProvider().getContext(ProArcResponse.class);
+        JSONObject json = new JSONObject(mapper.writeValueAsString(saved))
+                .getJSONObject("response").getJSONArray("data").getJSONObject(0);
+        assertFalse(json.getBoolean("komentarWf"));
+        assertFalse(json.getBoolean("obecnyChat"));
+        assertTrue(json.getBoolean("system"));
+    }
+
+    @Test
+    void generalChatUsesSessionAuthorAndForwardsCursorAndRollsBackErrors() {
+        WorkflowConversationDao dao = proxy(WorkflowConversationDao.class, (method, args) -> {
+            switch (method.getName()) {
+                case "setTransaction": return null;
+                case "create": return new WorkflowConversation();
+                case "findChatMessages":
+                    assertEquals(BigDecimal.TEN, args[0]);
+                    assertNull(args[1]);
+                    assertEquals(50, args[2]);
+                    return List.of();
+                case "append":
+                    WorkflowConversation message = (WorkflowConversation) args[0];
+                    assertEquals(42, message.getUserId());
+                    assertNull(message.getJobId());
+                    if ("fail".equals(message.getComment())) {
+                        throw new IllegalArgumentException("Invalid chat message");
+                    }
+                    message.setId(BigDecimal.ONE);
+                    return null;
+                default: throw new AssertionError(method.getName());
+            }
+        });
+        GeneralChatResource resource = new GeneralChatResource(user, manager(dao));
+        assertTrue(resource.getMessages(BigDecimal.TEN, null, 50).getData().isEmpty());
+        assertEquals(42, resource.addMessage("Hello").getData().get(0).getUserId());
+        assertEquals(1, commits);
+        assertEquals(-1, resource.addMessage("fail").getStatus());
+        assertEquals(1, rollbacks);
+        for (Method method : GeneralChatResource.class.getDeclaredMethods()) {
+            assertTrue(Arrays.stream(method.getParameters()).noneMatch(parameter ->
+                    parameter.isAnnotationPresent(FormParam.class)
+                            && parameter.getAnnotation(FormParam.class).value().equals("userId")));
+        }
+    }
+
+    @Test
+    void generalChatForwardsHistoryCursorAndDefaultsToTenMessages() throws Exception {
+        WorkflowConversationDao dao = proxy(WorkflowConversationDao.class, (method, args) -> {
+            switch (method.getName()) {
+                case "setTransaction": return null;
+                case "findChatMessages":
+                    assertNull(args[0]);
+                    assertEquals(BigDecimal.TEN, args[1]);
+                    assertEquals(10, args[2]);
+                    return List.of();
+                default: throw new AssertionError(method.getName());
+            }
+        });
+        GeneralChatResource resource = new GeneralChatResource(user, manager(dao));
+        assertTrue(resource.getMessages(null, BigDecimal.TEN, 10).getData().isEmpty());
+        Method get = GeneralChatResource.class.getMethod("getMessages", BigDecimal.class, BigDecimal.class, int.class);
+        assertEquals("10", get.getParameters()[2].getAnnotation(jakarta.ws.rs.DefaultValue.class).value());
+    }
+
+    @Test
+    void notificationsWithoutFiltersStillReturnAllGroupsForAuthenticatedUser() {
+        NotificationDao dao = proxy(NotificationDao.class, (method, args) -> {
+            switch (method.getName()) {
+                case "setTransaction": return null;
+                case "findByUserId":
+                    assertEquals(42, args[0]);
+                    assertNull(args[1]);
+                    assertNull(args[2]);
+                    return List.of();
+                default: throw new AssertionError(method.getName());
+            }
+        });
+        assertEquals(0, new NotificationResource(user, manager(dao)).getNotifications(null, null).getStatus());
+    }
+
+    @Test
     void resourceRoutesAreUnambiguousAndModelsSerializePublicFields() throws Exception {
         ApplicationHandler handler = assertDoesNotThrow(() -> new ApplicationHandler(new ResourceConfig()
                 .register(WorkflowResource.class).register(WorkflowCollaborationResource.class)
-                .register(NotificationResource.class)));
+                .register(NotificationResource.class).register(GeneralChatResource.class)));
         handler.onShutdown(null);
         var mapper = new JacksonProvider().getContext(ProArcResponse.class);
         Notification notification = new Notification();
         notification.setState(Notification.State.UNREAD);
+        notification.setGroup(Notification.Group.komentarWf);
         notification.setUserId(42);
         JSONObject json = new JSONObject(mapper.writeValueAsString(new ProArcResponse<>(notification)))
                 .getJSONObject("response").getJSONArray("data").getJSONObject(0);
         assertEquals("UNREAD", json.getString("state"));
+        assertEquals("komentarWf", json.getString("group"));
+        assertFalse(json.has("groupAsString"));
         assertFalse(json.has("stateAsString"));
         WorkflowUserGroup group = new WorkflowUserGroup();
         group.setTimestamp(new Timestamp(123456789L));

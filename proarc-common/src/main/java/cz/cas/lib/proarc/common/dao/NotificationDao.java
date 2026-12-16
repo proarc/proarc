@@ -17,6 +17,7 @@
 package cz.cas.lib.proarc.common.dao;
 
 import cz.cas.lib.proarc.common.notification.Notification;
+import cz.cas.lib.proarc.common.notification.NotificationPreferences;
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -24,20 +25,37 @@ public interface NotificationDao extends Dao {
 
     Notification create();
 
+    NotificationPreferences getPreferences(Integer userId);
+
+    void savePreferences(Integer userId, NotificationPreferences preferences);
+
     /** Inserts a new notification; updates are restricted to marking it read. */
     void insert(Notification notification);
 
     Notification find(BigDecimal id, Integer userId);
 
     /** Newest first; null state selects both read and unread notifications. */
-    List<Notification> findByUserId(Integer userId, Notification.State state);
+    default List<Notification> findByUserId(Integer userId, Notification.State state) {
+        return findByUserId(userId, state, null);
+    }
+
+    /** Null group selects all groups; state and group filters can be combined. */
+    List<Notification> findByUserId(Integer userId, Notification.State state, Notification.Group group);
 
     int countUnread(Integer userId);
 
     boolean hasUnread(Integer userId);
 
+    /** Includes read notifications, so acknowledging a warning does not send it again. */
+    boolean hasSystemNotification(Integer userId, String label);
+
     /** Marks a notification read only when it belongs to the specified recipient. */
     boolean markRead(BigDecimal id, Integer userId);
 
-    int markAllRead(Integer userId);
+    default int markAllRead(Integer userId) {
+        return markAllRead(userId, null);
+    }
+
+    /** Marks unread notifications of this recipient; null group selects all groups. */
+    int markAllRead(Integer userId, Notification.Group group);
 }

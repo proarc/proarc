@@ -36,6 +36,7 @@ import cz.cas.lib.proarc.webapp.server.rest.v1.WorkflowResourceV1.TasksUpdate;
 import cz.cas.lib.proarc.webapp.server.rest.v2.WorkflowResource;
 import cz.cas.lib.proarc.webapp.server.rest.v2.WorkflowCollaborationResource;
 import cz.cas.lib.proarc.webapp.server.rest.v2.NotificationResource;
+import cz.cas.lib.proarc.webapp.server.rest.v2.GeneralChatResource;
 import jakarta.ws.rs.FormParam;
 import jakarta.ws.rs.HttpMethod;
 import jakarta.ws.rs.Path;
@@ -69,7 +70,7 @@ class WorkflowOpenApiTest {
         Set<String> documented = new HashSet<>();
         for (String path : paths.keySet()) {
             if (path.equals("/workflow") || path.startsWith("/workflow/")
-                    || path.equals("/notification") || path.startsWith("/notification/")) {
+                    || path.equals("/notification") || path.startsWith("/notification/") || path.equals("/chat")) {
                 for (String verb : paths.getJSONObject(path).keySet()) {
                     documented.add(verb.toUpperCase() + " " + path);
                 }
@@ -78,7 +79,7 @@ class WorkflowOpenApiTest {
         Set<String> implemented = new HashSet<>();
         var resources = Map.of(WorkflowResource.class, "/workflow",
                 WorkflowCollaborationResource.class, "/workflow/collaboration",
-                NotificationResource.class, "/notification");
+                NotificationResource.class, "/notification", GeneralChatResource.class, "/chat");
         var methods = resources.keySet().stream()
                 .flatMap(resource -> Arrays.stream(resource.getDeclaredMethods())).toList();
         for (var method : methods) {
@@ -144,7 +145,7 @@ class WorkflowOpenApiTest {
             }
         }
         assertEquals(implemented, documented);
-        assertEquals(39, implemented.size());
+        assertEquals(43, implemented.size());
     }
 
     @Test

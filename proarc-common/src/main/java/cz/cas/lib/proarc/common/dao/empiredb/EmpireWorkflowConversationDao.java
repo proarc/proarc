@@ -28,6 +28,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.HashSet;
+import java.util.Set;
 import org.apache.empire.data.bean.BeanResult;
 import org.apache.empire.db.DBCommand;
 import org.apache.empire.db.DBReader;
@@ -54,13 +56,19 @@ public final class EmpireWorkflowConversationDao extends EmpireDao implements Wo
         if (message.getId() != null) {
             throw new IllegalArgumentException("Existing messages cannot be edited.");
         }
-        Objects.requireNonNull(message.getJobId(), "jobId");
         Objects.requireNonNull(message.getUserId(), "userId");
         if (message.getComment() == null || message.getComment().isBlank()) {
             throw new IllegalArgumentException("A comment is required.");
         }
-        lockJob(message.getJobId());
-        List<Integer> recipients = findPreviousAuthors(message.getJobId(), message.getUserId());
+        boolean generalChat = message.getJobId() == null;
+        if (generalChat) {
+            lockGeneralChat();
+        } else {
+            lockJob(message.getJobId());
+        }
+        List<Integer> recipients = generalChat ? findOtherUsers(message.getUserId())
+                : findPreviousAuthors(message.getJobId(), message.getUserId());
+        recipients = filterRecipients(recipients, generalChat);
         DBRecord record = new DBRecord();
         try {
             record.create(table);
@@ -75,12 +83,98 @@ public final class EmpireWorkflowConversationDao extends EmpireDao implements Wo
         notifications.setTransaction(tx);
         for (Integer userId : recipients) {
             Notification notification = notifications.create();
+            notification.setGroup(generalChat ? Notification.Group.obecnyChat : Notification.Group.komentarWf);
             notification.setUserId(userId);
             notification.setJobId(message.getJobId());
             notification.setConversationId(message.getId());
-            notification.setLabel("V konverzaci u jobu " + message.getJobId().toPlainString()
-                    + " přibyla zpráva: " + message.getComment());
+            notification.setLabel(generalChat
+                    ? "V obecném chatu přibyla zpráva: " + message.getComment()
+                    : "V konverzaci u jobu " + message.getJobId().toPlainString()
+                            + " přibyla zpráva: " + message.getComment());
             notifications.insert(notification);
+        }
+    }
+
+    @Override
+    public List<WorkflowConversation> findChatMessages(BigDecimal afterId, BigDecimal beforeId, int limit) {
+        if (limit < 1 || limit > 500
+                || afterId != null && (afterId.signum() < 0 || afterId.stripTrailingZeros().scale() > 0)
+                || beforeId != null && (beforeId.signum() < 0 || beforeId.stripTrailingZeros().scale() > 0)
+                || afterId != null && beforeId != null) {
+            throw new IllegalArgumentException("limit must be 1..500; supply at most one nonnegative integer cursor");
+        }
+        boolean newestFirst = afterId == null;
+        String cursorClause = afterId != null ? " AND ID > ?" : beforeId != null ? " AND ID < ?" : "";
+        List<WorkflowConversation> messages = new ArrayList<>();
+        try (PreparedStatement query = getConnection().prepareStatement(
+                "SELECT ID, CREATED, COMMENT, USER_ID FROM PROARC_WF_CONVERSATION WHERE JOB_ID IS NULL"
+                        + cursorClause + " ORDER BY ID " + (newestFirst ? "DESC" : "ASC") + " LIMIT ?")) {
+            int parameter = 1;
+            if (afterId != null || beforeId != null) {
+                query.setBigDecimal(parameter++, afterId != null ? afterId : beforeId);
+            }
+            query.setInt(parameter, limit);
+            try (ResultSet rows = query.executeQuery()) {
+                while (rows.next()) {
+                    WorkflowConversation message = new WorkflowConversation();
+                    message.setId(rows.getBigDecimal(1));
+                    message.setCreated(rows.getTimestamp(2));
+                    message.setComment(rows.getString(3));
+                    message.setUserId(rows.getInt(4));
+                    messages.add(message);
+                }
+            }
+            if (newestFirst) {
+                java.util.Collections.reverse(messages);
+            }
+            return List.copyOf(messages);
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Cannot read general chat", ex);
+        }
+    }
+
+    private void lockGeneralChat() {
+        // Serialize chat posts so polling with the last seen ID cannot miss a later commit of a lower ID.
+        try (PreparedStatement lock = getConnection().prepareStatement(
+                "SELECT ID FROM PROARC_VERSION WHERE ID = 0 FOR UPDATE")) {
+            try (ResultSet row = lock.executeQuery()) {
+                if (!row.next()) {
+                    throw new IllegalStateException("Database version row is missing");
+                }
+            }
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Cannot lock general chat", ex);
+        }
+    }
+
+    private List<Integer> findOtherUsers(Integer authorId) {
+        DBCommand cmd = db.createCommand();
+        cmd.select(db.tableUser.id);
+        cmd.where(db.tableUser.id.isNot(authorId));
+        List<Integer> ids = new ArrayList<>();
+        DBReader reader = new DBReader();
+        try {
+            reader.open(cmd, getConnection());
+            while (reader.moveNext()) {
+                ids.add(reader.getInt(0));
+            }
+        } finally {
+            reader.close();
+        }
+        return ids;
+    }
+
+    private List<Integer> filterRecipients(List<Integer> recipients, boolean generalChat) {
+        if (recipients.isEmpty()) return recipients;
+        String column = generalChat ? "CHAT_ENABLED" : "WORKFLOW_ENABLED";
+        Set<Integer> disabled = new HashSet<>();
+        try (PreparedStatement query = getConnection().prepareStatement(
+                "SELECT USER_ID FROM PROARC_NOTIFICATION_PREFERENCE WHERE " + column + " = FALSE");
+                ResultSet rows = query.executeQuery()) {
+            while (rows.next()) disabled.add(rows.getInt(1));
+            return recipients.stream().filter(id -> !disabled.contains(id)).toList();
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Cannot read notification recipients' preferences", ex);
         }
     }
 

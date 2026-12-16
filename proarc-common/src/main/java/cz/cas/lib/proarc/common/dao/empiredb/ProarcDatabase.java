@@ -42,7 +42,7 @@ import org.apache.empire.db.exceptions.QueryFailedException;
 import org.apache.empire.db.postgresql.DBDatabaseDriverPostgreSQL;
 
 /**
- * Database schema version 25. It assigns workflow jobs to workflow groups.
+ * Database schema version 27. It adds per-user notification preferences.
  *
  * <p><b>Warning:</b> declare sequence names the same way like PostgreSql
  * ({@code {tablename}_{column_name}_seq}).
@@ -54,7 +54,7 @@ public class ProarcDatabase extends DBDatabase {
     private static final long serialVersionUID = 1L;
     private static final Logger LOG = Logger.getLogger(ProarcDatabase.class.getName());
     /** the schema version */
-    public static final int VERSION = 25;
+    public static final int VERSION = 27;
 
     public final ProarcVersionTable tableProarcVersion = new ProarcVersionTable(this);
     public final BatchTable tableBatch = new BatchTable(this);
@@ -78,6 +78,9 @@ public class ProarcDatabase extends DBDatabase {
     public final WorkflowJobLabelTable tableWorkflowJobLabel = new WorkflowJobLabelTable(this);
     public final WorkflowConversationTable tableWorkflowConversation = new WorkflowConversationTable(this);
     public final NotificationTable tableNotification = new NotificationTable(this);
+
+    public final NotificationPreferenceTable tableNotificationPreference = new NotificationPreferenceTable(this);
+    public final DBRelation relationNotificationPreference_UserId_Fk;
 
     // relations
     public final DBRelation relationWorkflowJob_ParentId_Fk;
@@ -715,7 +718,7 @@ public class ProarcDatabase extends DBDatabase {
             id = addSequenceColumn("ID");
             created = addColumn("CREATED", DataType.DATETIME, 0, true, SYSDATE);
             comment = addColumn("COMMENT", DataType.CLOB, 0, true);
-            jobId = addColumn("JOB_ID", DataType.INTEGER, 0, true);
+            jobId = addColumn("JOB_ID", DataType.INTEGER, 0, false);
             userId = addColumn("USER_ID", DataType.INTEGER, 0, true);
             setPrimaryKey(id);
             addIndex("PROARC_WF_CONVERSATION_JOB_IDX", false, new DBColumn[]{jobId, created, id});
@@ -731,6 +734,7 @@ public class ProarcDatabase extends DBDatabase {
         /** Creation time, not an optimistic lock: reading must preserve notification order. */
         public final DBTableColumn timestamp;
         public final DBTableColumn state;
+        public final DBTableColumn group;
         public final DBTableColumn label;
         public final DBTableColumn jobId;
         public final DBTableColumn userId;
@@ -743,10 +747,13 @@ public class ProarcDatabase extends DBDatabase {
             state = addColumn("STATE", DataType.TEXT, 20, true, Notification.State.UNREAD.name());
             state.setOptions(toOptions(Notification.State.values()));
             state.setBeanPropertyName("stateAsString");
+            group = addColumn("NOTIFICATION_GROUP", DataType.TEXT, 20, true, Notification.Group.komentarWf.name());
+            group.setOptions(toOptions(Notification.Group.values()));
+            group.setBeanPropertyName("groupAsString");
             label = addColumn("LABEL", DataType.CLOB, 0, true);
-            jobId = addColumn("JOB_ID", DataType.INTEGER, 0, true);
+            jobId = addColumn("JOB_ID", DataType.INTEGER, 0, false);
             userId = addColumn("USER_ID", DataType.INTEGER, 0, true);
-            conversationId = addColumn("CONVERSATION_ID", DataType.INTEGER, 0, true);
+            conversationId = addColumn("CONVERSATION_ID", DataType.INTEGER, 0, false);
             setPrimaryKey(id);
             addIndex("PROARC_NOTIFICATION_USER_STATE_IDX", false, new DBColumn[]{userId, state});
             addIndex("PROARC_NOTIFICATION_CONVERSATION_USER_IDX", true, new DBColumn[]{conversationId, userId});
@@ -754,7 +761,24 @@ public class ProarcDatabase extends DBDatabase {
         }
     }
 
+    public static final class NotificationPreferenceTable extends DBTable {
+        private static final long serialVersionUID = 1L;
+        public final DBTableColumn userId;
+        public final DBTableColumn workflowEnabled;
+        public final DBTableColumn chatEnabled;
+
+        public NotificationPreferenceTable(DBDatabase db) {
+            super("PROARC_NOTIFICATION_PREFERENCE", db);
+            userId = addColumn("USER_ID", DataType.INTEGER, 0, true);
+            workflowEnabled = addColumn("WORKFLOW_ENABLED", DataType.BOOL, 0, true, true);
+            chatEnabled = addColumn("CHAT_ENABLED", DataType.BOOL, 0, true, true);
+            setPrimaryKey(userId);
+        }
+    }
+
     public ProarcDatabase() {
+        relationNotificationPreference_UserId_Fk = addRelation("PROARC_NOTIF_PREF_USER_FK",
+                tableNotificationPreference.userId.referenceOn(tableUser.id));
         addRelation(tableBatch.userId.referenceOn(tableUser.id));
         addRelation(tableBatchItem.batchId.referenceOn(tableBatch.id));
         // users
@@ -796,7 +820,7 @@ public class ProarcDatabase extends DBDatabase {
             int schemaVersion = schemaExists(this, conn);
             if (schemaVersion > 0) {
                 LOG.log(Level.INFO, "Upgrading ProArc schema from version " + schemaVersion + ".");
-                schemaVersion = ProarcDatabaseV24.upgradeToVersion25(
+                schemaVersion = ProarcDatabaseV26.upgradeToVersion27(
                         schemaVersion, this, conn, conf);
                 if (schemaVersion != VERSION) {
                     throw new SQLException("Invalid schema version " + schemaVersion);

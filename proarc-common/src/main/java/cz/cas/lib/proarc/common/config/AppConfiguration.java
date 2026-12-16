@@ -284,6 +284,14 @@ public final class AppConfiguration {
         return getServerUsageFile("statistics.serverUsage.actualFile", "server-usage-actual.json");
     }
 
+    public double getDiskNotificationThreshold() {
+        double threshold = config.getDouble("notification.disk.thresholdPercent", 95.0);
+        if (!Double.isFinite(threshold) || threshold <= 0 || threshold > 100) {
+            throw new IllegalArgumentException("notification.disk.thresholdPercent must be greater than 0 and at most 100");
+        }
+        return threshold;
+    }
+
     public File getServerUsageHistoricalFile() {
         return getServerUsageFile("statistics.serverUsage.historicalFile", "server-usage-historical.json");
     }
