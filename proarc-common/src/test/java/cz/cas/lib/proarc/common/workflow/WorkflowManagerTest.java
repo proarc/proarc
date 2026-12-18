@@ -365,6 +365,56 @@ public class WorkflowManagerTest {
     }
 
     @Test
+    public void testCompletionUserIsIndependentOfAssignment() throws Exception {
+        IDataSet db = database(
+                support.loadFlatXmlDataStream(EmpireWorkflowJobDaoTest.class, "user.xml"),
+                support.loadFlatXmlDataStream(WorkflowManagerTest.class, "WorkflowManagerUpdateTaskState.xml")
+        );
+        final IDatabaseConnection dbcon = support.getConnection();
+        support.cleanInsert(dbcon, db);
+        dbcon.getConnection().commit();
+        dbcon.close();
+
+        WorkflowManager wm = initWorkflowManager("WorkflowManagerUpdateTaskStateProfile.xml");
+        TaskManager tm = wm.tasks();
+        WorkflowDefinition workflow = wp.getProfiles();
+        WorkflowCollaborationManager collaboration = new WorkflowCollaborationManager(daos);
+        var group = collaboration.saveGroup(null, null, "Scanning", null, null);
+        Task task = tm.getTask(new BigDecimal(2));
+        task = collaboration.assignTaskUser(task.getId(), 1, task.getTimestamp());
+        task = collaboration.assignTaskGroup(task.getId(), group.getId(), task.getTimestamp());
+        task.setOwnerId(BigDecimal.valueOf(2));
+        task.setState(State.FINISHED);
+        tm.updateTask(task, (Map<String, Object>) null, workflow);
+
+        task = tm.getTask(task.getId());
+        assertEquals(BigDecimal.valueOf(2), task.getOwnerId());
+        assertEquals(BigDecimal.ONE, task.getAssigneeUserId());
+        assertEquals(group.getId(), task.getAssigneeGroupId());
+
+        // A later ordinary edit cannot replace the completion user or assignment.
+        task.setOwnerId(BigDecimal.ONE);
+        task.setAssigneeUserId(null);
+        task.setAssigneeGroupId(null);
+        task.setNote("Edited after completion");
+        tm.updateTask(task, (Map<String, Object>) null, workflow);
+        task = tm.getTask(task.getId());
+        assertEquals(BigDecimal.valueOf(2), task.getOwnerId());
+        assertEquals(BigDecimal.ONE, task.getAssigneeUserId());
+        assertEquals(group.getId(), task.getAssigneeGroupId());
+
+        task.setState(State.STARTED);
+        tm.updateTask(task, (Map<String, Object>) null, workflow);
+        task = tm.getTask(task.getId());
+        assertNull(task.getOwnerId());
+        assertEquals(BigDecimal.ONE, task.getAssigneeUserId());
+        task.setOwnerId(BigDecimal.ONE);
+        task.setState(State.FINISHED);
+        tm.updateTask(task, (Map<String, Object>) null, workflow);
+        assertEquals(BigDecimal.ONE, tm.getTask(task.getId()).getOwnerId());
+    }
+
+    @Test
     public void testUpdateTaskOwnerForClosedJob() throws Exception {
         IDataSet db = database(
                 support.loadFlatXmlDataStream(EmpireWorkflowJobDaoTest.class, "user.xml"),

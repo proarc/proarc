@@ -778,7 +778,7 @@ public class WorkflowManager {
 
         Task task = taskDao.create().addCreated(now)
                 .addJobId(job.getId())
-                .addOwnerId(resolveUserId(step.getWorker(), users, defaultUser, false))
+                .addAssigneeUserId(resolveUserId(step.getWorker(), users, defaultUser, false))
                 .addPriority(job.getPriority())
                 .setState(isBlockedNewTask(step, jobProfile) ? Task.State.WAITING : Task.State.READY)
                 .addTimestamp(now)

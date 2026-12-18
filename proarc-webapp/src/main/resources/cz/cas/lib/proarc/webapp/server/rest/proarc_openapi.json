@@ -10471,6 +10471,27 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "labelId",
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "milestoneId",
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "groupId",
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -11092,6 +11113,18 @@
         ],
         "operationId": "getTask",
         "parameters": [
+          {
+            "name": "assigneeUserId",
+            "in": "query",
+            "schema": { "type": "number" },
+            "description": "Filter by assigned user. ownerId filters by completion user."
+          },
+          {
+            "name": "assigneeGroupId",
+            "in": "query",
+            "schema": { "type": "number" },
+            "description": "Filter by assigned workflow group."
+          },
           {
             "name": "created",
             "in": "query",
@@ -13127,6 +13160,103 @@
             }
           }
         ]
+      }
+    },
+    "/workflow/collaboration/tasks/group": {
+      "put": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "assignTaskGroup",
+        "summary": "assignTaskGroup",
+        "description": "Set assigneeGroupId on a workflow task without changing its completion user (ownerId). Omit groupId to clear the assignment. Requires workflow creation permission and the task timestamp in epoch milliseconds.",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "taskId": {
+                    "type": "number"
+                  },
+                  "groupId": {
+                    "type": "number"
+                  },
+                  "timestamp": {
+                    "type": "integer",
+                    "format": "int64"
+                  }
+                },
+                "required": [
+                  "taskId",
+                  "timestamp"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workflow/collaboration/tasks/user": {
+      "put": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "assignTaskUser",
+        "summary": "assignTaskUser",
+        "description": "Set assigneeUserId on a workflow task without changing its completion user (ownerId). Omit userId to clear the assignment. Requires workflow creation permission and the task timestamp in epoch milliseconds.",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "taskId": {
+                    "type": "number"
+                  },
+                  "userId": {
+                    "type": "integer",
+                    "format": "int32"
+                  },
+                  "timestamp": {
+                    "type": "integer",
+                    "format": "int64"
+                  }
+                },
+                "required": [
+                  "taskId",
+                  "timestamp"
+                ]
+              }
+            }
+          }
+        }
       }
     },
     "/workflow/collaboration/jobs/group": {
@@ -20541,6 +20671,22 @@
             "readOnly": true,
             "description": "Localized label of taskDoneId. Alias of taskLabel; omitted when no task is finished."
           },
+          "assigneeUserId": {
+            "type": "number",
+            "nullable": true,
+            "readOnly": true,
+            "description": "User assigned to the current task identified by nextTaskRecordId. Empty when there is no eligible STARTED/READY task or the task has no assigned user. Independent of job ownerId and the completion user. Change through PUT /workflow/collaboration/tasks/user using taskId, userId and the task timestamp."
+          },
+          "assigneeGroupId": {
+            "type": "number",
+            "nullable": true,
+            "readOnly": true,
+            "description": "Group assigned to the current task identified by nextTaskRecordId. Empty when there is no eligible STARTED/READY task or the task has no assigned group. Independent of job groupId. Change through PUT /workflow/collaboration/tasks/group using taskId, groupId and the task timestamp."
+          },
+          "nextTaskRecordId": {
+            "type": "number",
+            "description": "Database ID of the current task. Omitted when no eligible task exists."
+          },
           "nextTaskId": {
             "type": "string",
             "readOnly": true,
@@ -20577,6 +20723,30 @@
             "readOnly": true,
             "description": "Localized hint of nextTaskId, resolved in the same way as taskHint. Omitted when no eligible task exists or the profile has no hint."
           },
+          "labelIds": {
+            "type": "array",
+            "readOnly": true,
+            "items": {
+              "type": "number"
+            }
+          },
+          "labels": {
+            "type": "array",
+            "readOnly": true,
+            "items": {
+              "$ref": "#/components/schemas/WorkflowLabel"
+            }
+          },
+          "groupLabel": {
+            "type": "string",
+            "readOnly": true,
+            "nullable": true
+          },
+          "milestoneLabel": {
+            "type": "string",
+            "readOnly": true,
+            "nullable": true
+          },
           "groupId": {
             "type": "number",
             "nullable": true,
@@ -20589,9 +20759,14 @@
           }
         }
       },
-      "TaskView": {
+      "Task": {
         "type": "object",
         "properties": {
+          "assigneeUserId": {
+            "type": "number",
+            "nullable": true,
+            "description": "Assigned user; change through /workflow/collaboration/tasks/user."
+          },
           "created": {
             "type": "string",
             "format": "date-time"
@@ -20606,7 +20781,74 @@
             "type": "string"
           },
           "ownerId": {
+            "type": "number",
+            "nullable": true,
+            "readOnly": true,
+            "description": "User who completed the task. Set from the authenticated user on transition to FINISHED; preserved during edits, cleared when reopened. Historical values may reflect the former assignee."
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "WAITING",
+              "READY",
+              "STARTED",
+              "FINISHED",
+              "CANCELED"
+            ]
+          },
+          "profileName": {
+            "type": "string"
+          },
+          "order": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "assigneeGroupId": {
             "type": "number"
+          },
+          "closed": {
+            "type": "boolean",
+            "readOnly": true
+          }
+        }
+      },
+      "TaskView": {
+        "type": "object",
+        "properties": {
+          "assigneeUserId": {
+            "type": "number",
+            "nullable": true,
+            "description": "Assigned user; change through /workflow/collaboration/tasks/user."
+          },
+          "assigneeGroupId": {
+            "type": "number"
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "number"
+          },
+          "jobId": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string"
+          },
+          "ownerId": {
+            "type": "number",
+            "nullable": true,
+            "readOnly": true,
+            "description": "User who completed the task. Set from the authenticated user on transition to FINISHED; preserved during edits, cleared when reopened. Historical values may reflect the former assignee."
           },
           "priority": {
             "type": "integer",
@@ -20947,6 +21189,15 @@
       "TaskUpdate": {
         "type": "object",
         "properties": {
+          "assigneeUserId": {
+            "type": "number",
+            "nullable": true,
+            "description": "Assigned user; change through /workflow/collaboration/tasks/user."
+          },
+          "assigneeGroupId": {
+            "type": "number",
+            "readOnly": true
+          },
           "created": {
             "type": "string",
             "format": "date-time"
@@ -20961,7 +21212,10 @@
             "type": "string"
           },
           "ownerId": {
-            "type": "number"
+            "type": "number",
+            "nullable": true,
+            "readOnly": true,
+            "description": "User who completed the task. Set from the authenticated user on transition to FINISHED; preserved during edits, cleared when reopened. Historical values may reflect the former assignee."
           },
           "priority": {
             "type": "integer",
@@ -21023,6 +21277,8 @@
             ]
           },
           "ownerId": {
+            "readOnly": true,
+            "description": "Ignored on input; completion user is taken from the authenticated session.",
             "type": "number"
           },
           "priority": {
@@ -22589,6 +22845,27 @@
                 "type": "array",
                 "items": {
                   "$ref": "#/components/schemas/WorkflowLabel"
+                }
+              }
+            }
+          }
+        }
+      },
+      "TaskCollaborationResponse": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CollaborationResponseMetadata"
+              }
+            ],
+            "properties": {
+              "data": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Task"
                 }
               }
             }

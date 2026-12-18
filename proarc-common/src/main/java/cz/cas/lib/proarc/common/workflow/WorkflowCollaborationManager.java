@@ -25,6 +25,7 @@ import cz.cas.lib.proarc.common.dao.WorkflowMilestoneDao;
 import cz.cas.lib.proarc.common.notification.Notification;
 import cz.cas.lib.proarc.common.notification.NotificationPreferences;
 import cz.cas.lib.proarc.common.workflow.model.Job;
+import cz.cas.lib.proarc.common.workflow.model.Task;
 import cz.cas.lib.proarc.common.workflow.model.WorkflowConversation;
 import cz.cas.lib.proarc.common.workflow.model.WorkflowLabel;
 import cz.cas.lib.proarc.common.workflow.model.WorkflowMilestone;
@@ -203,6 +204,25 @@ public final class WorkflowCollaborationManager {
                 requireFound(bind(factory.createWorkflowUserGroupDao(), tx).find(groupId), groupId);
             }
             return bind(factory.createWorkflowJobDao(), tx).assignGroup(jobId, groupId, timestamp);
+        });
+    }
+
+    public Task assignTaskGroup(BigDecimal taskId, BigDecimal groupId, Timestamp timestamp) {
+        return transaction(true, tx -> {
+            if (groupId != null) {
+                requireFound(bind(factory.createWorkflowUserGroupDao(), tx).find(groupId), groupId);
+            }
+            return bind(factory.createWorkflowTaskDao(), tx).updateAssignment(taskId, true, groupId, timestamp);
+        });
+    }
+
+    public Task assignTaskUser(BigDecimal taskId, Integer userId, Timestamp timestamp) {
+        return transaction(true, tx -> {
+            if (userId != null) {
+                requireFound(bind(factory.createUser(), tx).find(userId), userId);
+            }
+            BigDecimal assigneeUserId = userId == null ? null : BigDecimal.valueOf(userId);
+            return bind(factory.createWorkflowTaskDao(), tx).updateAssignment(taskId, false, assigneeUserId, timestamp);
         });
     }
 

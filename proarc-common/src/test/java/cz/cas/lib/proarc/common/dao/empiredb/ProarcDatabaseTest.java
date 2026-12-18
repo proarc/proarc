@@ -352,6 +352,50 @@ public class ProarcDatabaseTest {
         }
     }
 
+    @Test
+    public void testUpgradeCopiesAssignmentsToTheCurrentTask() throws Exception {
+        dropSchema(schema);
+        new ProarcDatabaseV27().init(emireCfg);
+        try (Connection conn = emireCfg.getConnection(); Statement statement = conn.createStatement()) {
+            statement.executeUpdate("""
+                    INSERT INTO proarc_users (userid, username, surname, home)
+                    VALUES (20, 'first', 'First', 'first'), (21, 'scanner', 'Scanner', 'scanner'),
+                           (30, 'second', 'Second', 'second')
+                    """);
+            statement.executeUpdate("INSERT INTO PROARC_WF_USERGROUP (ID, LABEL) VALUES (9, 'Scanning')");
+            statement.executeUpdate("""
+                    INSERT INTO proarc_wf_job (id, profile_name, state, priority, label, created, group_id, owner_id)
+                    VALUES (101, 'test', 'OPEN', 1, 'First', CURRENT_TIMESTAMP, 9, 20),
+                           (102, 'test', 'OPEN', 1, 'Second', CURRENT_TIMESTAMP, 9, 30)
+                    """);
+            statement.executeUpdate("""
+                    INSERT INTO proarc_wf_task (id, job_id, type_ref, state, priority, created, "ORDER", owner_id)
+                    VALUES (201, 101, 'test', 'READY', 1, CURRENT_TIMESTAMP, 1, NULL),
+                           (202, 101, 'test', 'STARTED', 1, CURRENT_TIMESTAMP, 2, 21),
+                           (203, 101, 'test', 'STARTED', 1, CURRENT_TIMESTAMP, 3, NULL),
+                           (204, 102, 'test', 'READY', 1, CURRENT_TIMESTAMP, 1, NULL),
+                           (205, 102, 'test', 'FINISHED', 1, CURRENT_TIMESTAMP, 0, NULL),
+                           (206, 102, 'test', 'FINISHED', 1, CURRENT_TIMESTAMP, 0, 21),
+                           (207, 102, 'test', 'WAITING', 1, CURRENT_TIMESTAMP, 4, 20)
+                    """);
+            conn.commit();
+        }
+
+        schema.init(emireCfg);
+        schema.init(emireCfg);
+        try (Connection conn = emireCfg.getConnection(); Statement statement = conn.createStatement()) {
+            assertEquals(ProarcDatabase.VERSION, ProarcDatabase.schemaExists(schema, conn));
+            assertCount(statement, "SELECT COUNT(*) FROM proarc_wf_task WHERE id = 202 AND assignee_group_id = 9 AND assignee_user_id = 21 AND owner_id IS NULL", 1);
+            assertCount(statement, "SELECT COUNT(*) FROM proarc_wf_task WHERE id = 204 AND assignee_group_id = 9 AND assignee_user_id = 30 AND owner_id IS NULL", 1);
+            assertCount(statement, "SELECT COUNT(*) FROM proarc_wf_task WHERE id IN (201, 203, 205) "
+                    + "AND assignee_group_id IS NULL AND assignee_user_id IS NULL AND owner_id IS NULL", 3);
+            assertCount(statement, "SELECT COUNT(*) FROM proarc_wf_task WHERE id = 206 AND owner_id = 21 AND assignee_user_id = 21", 1);
+            assertCount(statement, "SELECT COUNT(*) FROM proarc_wf_task WHERE id = 207 AND owner_id IS NULL AND assignee_user_id = 20", 1);
+            assertRejected(conn, "UPDATE proarc_wf_task SET assignee_group_id = 999 WHERE id = 202");
+            assertRejected(conn, "UPDATE proarc_wf_task SET assignee_user_id = 999 WHERE id = 202");
+        }
+    }
+
     private void verifyMilestones(Connection conn) throws Exception {
         try (Statement statement = conn.createStatement()) {
             statement.executeUpdate("INSERT INTO PROARC_WF_JOB (ID, PROFILE_NAME, STATE, PRIORITY, LABEL, CREATED) "

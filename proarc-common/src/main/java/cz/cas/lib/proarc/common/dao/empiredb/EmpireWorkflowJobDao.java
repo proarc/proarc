@@ -23,6 +23,7 @@ import cz.cas.lib.proarc.common.workflow.model.Job;
 import cz.cas.lib.proarc.common.workflow.model.JobFilter;
 import cz.cas.lib.proarc.common.workflow.model.JobView;
 import cz.cas.lib.proarc.common.workflow.model.Task;
+import cz.cas.lib.proarc.common.workflow.model.WorkflowLabel;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -184,6 +185,11 @@ public class EmpireWorkflowJobDao extends EmpireDao implements WorkflowJobDao {
     public List<JobView> view(JobFilter filter) {
         DBCommand cmd = db.createCommand();
         cmd.select(tableJob.getColumns());
+        var groups = db.tableWorkflowUserGroup;
+        var milestones = db.tableWorkflowMilestone;
+        cmd.select(groups.label.as("group_Label"), milestones.label.as("milestone_Label"));
+        cmd.join(tableJob.groupId, groups.id, DBJoinType.LEFT);
+        cmd.join(tableJob.milestoneId, milestones.id, DBJoinType.LEFT);
         //cmd.select(db.tableUser.username);
         final ProarcDatabase.WorkflowPhysicalDocTable tpd = db.tableWorkflowPhysicalDoc;
         cmd.select(tpd.barcode, tpd.detail, tpd.field001, tpd.issue, tpd.sigla, tpd.signature, tpd.volume, tpd.year, tpd.edition);
@@ -284,6 +290,16 @@ public class EmpireWorkflowJobDao extends EmpireDao implements WorkflowJobDao {
         EmpireUtils.addWhereLike(cmd, tpd.year, filter.getMaterialYear());
         EmpireUtils.addWhereLike(cmd, tpd.edition, filter.getMaterialEdition());
         EmpireUtils.addWhereIs(cmd, tableJob.parentId, filter.getParentId());
+        if (filter.isRootOnly()) {
+            cmd.where(tableJob.parentId.is(null));
+        }
+        EmpireUtils.addWhereIs(cmd, tableJob.groupId, filter.getGroupId());
+        EmpireUtils.addWhereIs(cmd, tableJob.milestoneId, filter.getMilestoneId());
+        if (filter.getLabelId() != null) {
+            var links = db.tableWorkflowJobLabel;
+            cmd.join(tableJob.id, links.jobId);
+            cmd.where(links.labelId.is(filter.getLabelId()));
+        }
         EmpireUtils.addWhereIs(cmd, tableJob.profileName, filter.getProfileName());
         EmpireUtils.addWhereIs(cmd, tableJob.state, filter.getState() == null ? null : filter.getState().name());
         EmpireUtils.addWhereIs(cmd, tableJob.ownerId, filter.getUserId());
@@ -299,7 +315,17 @@ public class EmpireWorkflowJobDao extends EmpireDao implements WorkflowJobDao {
         EmpireUtils.addWhereDate(cmd, tableJob.created, filter.getCreated());
         EmpireUtils.addWhereDate(cmd, tableJob.timestamp, filter.getModified());
 
-        addOrderBy(cmd, filter.getSortBy(), tableJob.timestamp, true);
+        String sortBy = filter.getSortBy();
+        if ("groupId".equals(sortBy) || "-groupId".equals(sortBy)) {
+            cmd.orderBy(groups.label, sortBy.startsWith("-"));
+        } else if ("milestoneId".equals(sortBy) || "-milestoneId".equals(sortBy)) {
+            cmd.orderBy(milestones.label, sortBy.startsWith("-"));
+        } else {
+            addOrderBy(cmd, sortBy, tableJob.timestamp, true);
+        }
+        if (cmd.getOrderBy().stream().noneMatch(order -> tableJob.id.equals(order.getColumnExpr()))) {
+            cmd.orderBy(tableJob.id);
+        }
 
         ArrayList<JobView> viewItems = new ArrayList<JobView>(filter.getMaxCount());
         DBReader reader = new DBReader();
@@ -318,7 +344,41 @@ public class EmpireWorkflowJobDao extends EmpireDao implements WorkflowJobDao {
             reader.close();
         }
         populateNextTasks(viewItems);
+        populateLabels(viewItems);
         return viewItems;
+    }
+
+    private void populateLabels(List<JobView> jobs) {
+        if (jobs.isEmpty()) {
+            return;
+        }
+        Map<BigDecimal, List<JobView>> byId = new HashMap<>();
+        for (JobView job : jobs) {
+            byId.computeIfAbsent(job.getId(), id -> new ArrayList<>()).add(job);
+        }
+        var links = db.tableWorkflowJobLabel;
+        var labels = db.tableWorkflowLabel;
+        DBCommand cmd = db.createCommand();
+        cmd.select(links.jobId);
+        cmd.select(labels.getColumns());
+        cmd.join(links.labelId, labels.id);
+        cmd.where(links.jobId.in(byId.keySet()));
+        cmd.orderBy(labels.label, labels.id);
+        DBReader reader = new DBReader();
+        try {
+            reader.open(cmd, getConnection());
+            for (Iterator<DBRecordData> it = reader.iterator(Integer.MAX_VALUE); it.hasNext();) {
+                WorkflowLabel label = new WorkflowLabel();
+                DBRecordData record = it.next();
+                record.setBeanProperties(label);
+                for (JobView job : byId.get(record.getDecimal(links.jobId))) {
+                    job.getLabelIds().add(label.getId());
+                    job.getLabels().add(label);
+                }
+            }
+        } finally {
+            reader.close();
+        }
     }
 
     /** Resolve the next task for the entire result page in one query. */
@@ -328,7 +388,8 @@ public class EmpireWorkflowJobDao extends EmpireDao implements WorkflowJobDao {
         }
         ProarcDatabase.WorkflowTaskTable tasks = db.tableWorkflowTask;
         DBCommand cmd = db.createCommand();
-        cmd.select(tasks.id, tasks.jobId, tasks.typeRef, tasks.state, tasks.order);
+        cmd.select(tasks.id, tasks.jobId, tasks.typeRef, tasks.state, tasks.order,
+                tasks.assigneeUserId, tasks.assigneeGroupId);
         cmd.where(tasks.jobId.in(jobs.stream().map(JobView::getId).toList()));
         cmd.where(tasks.state.in(Task.State.STARTED.name(), Task.State.READY.name()));
         Comparator<Task> order = Comparator
@@ -352,6 +413,9 @@ public class EmpireWorkflowJobDao extends EmpireDao implements WorkflowJobDao {
             Task next = nextTasks.get(job.getId());
             if (next != null) {
                 job.setNextTaskId(next.getTypeRef());
+                job.setNextTaskRecordId(next.getId());
+                job.setAssigneeUserId(next.getAssigneeUserId());
+                job.setAssigneeGroupId(next.getAssigneeGroupId());
             }
         }
     }

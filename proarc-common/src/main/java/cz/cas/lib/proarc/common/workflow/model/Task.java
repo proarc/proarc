@@ -43,6 +43,13 @@ public class Task {
     @XmlElement(name = WorkflowModelConsts.TASK_NOTE)
     @JsonProperty(WorkflowModelConsts.TASK_NOTE)
     private String note;
+    @XmlElement(name = "assigneeUserId")
+    @JsonProperty("assigneeUserId")
+    private BigDecimal assigneeUserId;
+    @XmlElement(name = "assigneeGroupId")
+    @JsonProperty("assigneeGroupId")
+    private BigDecimal assigneeGroupId;
+    /** User who completed the task; independent of its assignment. */
     @XmlElement(name = WorkflowModelConsts.TASK_OWNERID)
     @JsonProperty(WorkflowModelConsts.TASK_OWNERID)
     private BigDecimal ownerId;
@@ -123,6 +130,27 @@ public class Task {
 
     public void setNote(String note) {
         this.note = note;
+    }
+
+    public BigDecimal getAssigneeUserId() {
+        return assigneeUserId;
+    }
+
+    public void setAssigneeUserId(BigDecimal assigneeUserId) {
+        this.assigneeUserId = assigneeUserId;
+    }
+
+    public Task addAssigneeUserId(BigDecimal assigneeUserId) {
+        setAssigneeUserId(assigneeUserId);
+        return this;
+    }
+
+    public BigDecimal getAssigneeGroupId() {
+        return assigneeGroupId;
+    }
+
+    public void setAssigneeGroupId(BigDecimal assigneeGroupId) {
+        this.assigneeGroupId = assigneeGroupId;
     }
 
     public BigDecimal getOwnerId() {

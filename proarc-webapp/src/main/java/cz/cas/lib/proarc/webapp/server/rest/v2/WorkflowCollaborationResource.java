@@ -21,6 +21,7 @@ import cz.cas.lib.proarc.common.user.UserProfile;
 import cz.cas.lib.proarc.common.workflow.WorkflowCollaborationManager;
 import cz.cas.lib.proarc.common.workflow.WorkflowManager;
 import cz.cas.lib.proarc.common.workflow.model.Job;
+import cz.cas.lib.proarc.common.workflow.model.Task;
 import cz.cas.lib.proarc.common.workflow.model.WorkflowConversation;
 import cz.cas.lib.proarc.common.workflow.model.WorkflowLabel;
 import cz.cas.lib.proarc.common.workflow.model.WorkflowMilestone;
@@ -210,6 +211,28 @@ public final class WorkflowCollaborationResource {
             @QueryParam("jobId") BigDecimal jobId,
             @QueryParam("labelId") BigDecimal labelId) {
         return execute(true, () -> new ProArcResponse<>(manager.changeJobLabel(jobId, labelId, false)));
+    }
+
+    @PUT
+    @Path("tasks/group")
+    @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
+    public ProArcResponse<Task> assignTaskGroup(
+            @FormParam("taskId") BigDecimal taskId,
+            @FormParam("groupId") BigDecimal groupId,
+            @FormParam("timestamp") Long timestamp) {
+        return execute(true, () -> new ProArcResponse<>(
+                manager.assignTaskGroup(required(taskId, "taskId"), groupId, timestamp(timestamp))));
+    }
+
+    @PUT
+    @Path("tasks/user")
+    @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
+    public ProArcResponse<Task> assignTaskUser(
+            @FormParam("taskId") BigDecimal taskId,
+            @FormParam("userId") Integer userId,
+            @FormParam("timestamp") Long timestamp) {
+        return execute(true, () -> new ProArcResponse<>(
+                manager.assignTaskUser(required(taskId, "taskId"), userId, timestamp(timestamp))));
     }
 
     @GET

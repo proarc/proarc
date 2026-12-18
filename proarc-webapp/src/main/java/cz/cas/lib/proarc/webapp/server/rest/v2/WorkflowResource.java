@@ -118,12 +118,16 @@ public class WorkflowResource extends WorkflowResourceV1 {
             @QueryParam(WorkflowModelConsts.JOB_FILTER_RAW_PATH) String rawPath,
             @QueryParam(WorkflowModelConsts.JOB_DEVICE_ID) String deviceId,
             @QueryParam(WorkflowModelConsts.JOB_MODEL) String model,
-            @QueryParam(WorkflowModelConsts.JOB_NOTE) String note
+            @QueryParam(WorkflowModelConsts.JOB_NOTE) String note,
+            @QueryParam("labelId") BigDecimal labelId,
+            @QueryParam("milestoneId") BigDecimal milestoneId,
+            @QueryParam("groupId") BigDecimal groupId
     ) {
         try {
             return super.getJob(id, created, label, modified, priority, profileName, state, userId, parentId, mBarcode,
                     mDetail, mField001, mIssue, mSigla, mSignature, mVolume, mYear, mEdition, startRow, financed,
-                    sortBy, taskName, taskDate, taskUser, taskUserName, pid, rawPath, deviceId, model, note);
+                    sortBy, taskName, taskDate, taskUser, taskUserName, pid, rawPath, deviceId, model, note,
+                    labelId, milestoneId, groupId);
         } catch (Throwable t) {
             LOG.log(Level.SEVERE, t.getMessage(), t);
             return ProArcResponse.asError(t);
@@ -232,10 +236,12 @@ public class WorkflowResource extends WorkflowResourceV1 {
             @QueryParam(WorkflowModelConsts.TASK_FILTER_OFFSET) int startRow,
             @QueryParam(WorkflowModelConsts.TASK_FILTER_SORTBY) String sortBy,
             @QueryParam(WorkflowModelConsts.MATERIAL_BARCODE) String barcode,
-            @QueryParam(WorkflowModelConsts.MATERIAL_SIGNATURE) String signature
+            @QueryParam(WorkflowModelConsts.MATERIAL_SIGNATURE) String signature,
+            @QueryParam("assigneeUserId") BigDecimal assigneeUserId,
+            @QueryParam("assigneeGroupId") BigDecimal assigneeGroupId
     ) {
         try {
-            return super.getTask(created, id, jobId, jobLabel, modified, priority, profileName, state, userId, note, order, startRow, sortBy, barcode, signature);
+            return super.getTask(created, id, jobId, jobLabel, modified, priority, profileName, state, userId, note, order, startRow, sortBy, barcode, signature, assigneeUserId, assigneeGroupId);
         } catch (Throwable t) {
             LOG.log(Level.SEVERE, t.getMessage(), t);
             return ProArcResponse.asError(t);

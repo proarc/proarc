@@ -21,6 +21,7 @@ import cz.cas.lib.proarc.common.workflow.model.Job.State;
 import cz.cas.lib.proarc.common.workflow.model.JobFilter;
 import cz.cas.lib.proarc.common.workflow.model.JobView;
 import cz.cas.lib.proarc.common.workflow.model.Task;
+import cz.cas.lib.proarc.common.workflow.model.WorkflowLabel;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.util.Arrays;
@@ -170,6 +171,54 @@ public class EmpireWorkflowJobDaoTest {
         assertNull(job0.getUserName());
         assertNull(job0.getTaskDoneId());
         assertNull(job0.getNextTaskId());
+        assertNull(job0.getAssigneeUserId());
+        assertNull(job0.getAssigneeGroupId());
+    }
+
+    @Test
+    public void testViewFiltersAssignmentsAndLoadsDisplayValues() throws Exception {
+        IDataSet db = database(
+                support.loadFlatXmlDataStream(getClass(), "user.xml"),
+                support.loadFlatXmlDataStream(getClass(), "wf_job.xml"));
+        support.cleanInsert(support.getConnection(tx), db);
+        try (java.sql.Statement statement = support.getSqlConnection(tx).createStatement()) {
+            statement.executeUpdate("INSERT INTO PROARC_WF_USERGROUP (ID, LABEL) VALUES (10, 'Reviewers')");
+            statement.executeUpdate("INSERT INTO PROARC_WF_MILESTONE (ID, LABEL) VALUES (20, 'Release')");
+            statement.executeUpdate("INSERT INTO PROARC_WF_LABEL (ID, LABEL, COLOR) VALUES (30, 'Urgent', '#C00000')");
+            statement.executeUpdate("INSERT INTO PROARC_WF_LABEL (ID, LABEL) VALUES (31, 'Archive')");
+            statement.executeUpdate("UPDATE PROARC_WF_JOB SET GROUP_ID = 10, MILESTONE_ID = 20 WHERE ID = 1");
+            statement.executeUpdate("UPDATE PROARC_WF_JOB SET PARENT_ID = 1 WHERE ID = 2");
+            statement.executeUpdate("INSERT INTO PROARC_WF_JOB_LABEL (JOB_ID, LABEL_ID) VALUES (1, 30), (1, 31), (2, 30)");
+        }
+        tx.commit();
+
+        JobFilter filter = new JobFilter();
+        filter.setRootOnly(true);
+        filter.setLabelId(BigDecimal.valueOf(30));
+        filter.setSortBy("groupId");
+        List<JobView> jobs = dao.view(filter);
+        assertEquals(1, jobs.size());
+        JobView job = jobs.get(0);
+        assertEquals(BigDecimal.ONE, job.getId());
+        assertEquals("Reviewers", job.getGroupLabel());
+        assertEquals("Release", job.getMilestoneLabel());
+        assertEquals(List.of(BigDecimal.valueOf(31), BigDecimal.valueOf(30)), job.getLabelIds());
+        assertEquals(List.of("Archive", "Urgent"), job.getLabels().stream().map(WorkflowLabel::getLabel).toList());
+        assertEquals("#C00000", job.getLabels().get(1).getColor());
+
+        filter.setOffset(1);
+        assertEquals(List.of(), dao.view(filter));
+        filter.setOffset(0);
+        filter.setGroupId(BigDecimal.valueOf(99));
+        assertEquals(List.of(), dao.view(filter));
+        filter.setGroupId(BigDecimal.valueOf(10));
+        filter.setMilestoneId(BigDecimal.valueOf(99));
+        assertEquals(List.of(), dao.view(filter));
+
+        JobFilter descending = new JobFilter();
+        descending.setSortBy("-id");
+        assertEquals(List.of(BigDecimal.valueOf(2), BigDecimal.ONE),
+                dao.view(descending).stream().map(JobView::getId).toList());
     }
 
     @ParameterizedTest
@@ -236,7 +285,63 @@ public class EmpireWorkflowJobDaoTest {
         assertEquals(expected.getNextTaskId(), pagedJobs.get(0).getNextTaskId());
     }
 
-    private void addTask(BigDecimal jobId, String profileName, Task.State state, Integer order) throws Exception {
+    @Test
+    public void testCurrentTaskAssignmentSummary() throws Exception {
+        IDataSet db = database(
+                support.loadFlatXmlDataStream(getClass(), "user.xml"),
+                support.loadFlatXmlDataStream(getClass(), "wf_job.xml"));
+        support.cleanInsert(support.getConnection(tx), db);
+        var groups = daos.createWorkflowUserGroupDao();
+        groups.setTransaction(tx);
+        var firstGroup = groups.create();
+        firstGroup.setLabel("First group");
+        groups.update(firstGroup);
+        var currentGroup = groups.create();
+        currentGroup.setLabel("Current group");
+        groups.update(currentGroup);
+        EmpireWorkflowTaskDao tasks = daos.createWorkflowTaskDao();
+        tasks.setTransaction(tx);
+
+        Task finished = addTask(BigDecimal.ONE, "task.finished", Task.State.FINISHED, 0);
+        finished.setOwnerId(BigDecimal.ONE);
+        tasks.update(finished);
+        Task ready = addTask(BigDecimal.ONE, "task.ready", Task.State.READY, 1);
+        ready.setAssigneeUserId(BigDecimal.ONE);
+        ready.setAssigneeGroupId(firstGroup.getId());
+        tasks.update(ready);
+        Task current = addTask(BigDecimal.ONE, "task.current", Task.State.STARTED, 2);
+        current.setAssigneeUserId(BigDecimal.valueOf(2));
+        current.setAssigneeGroupId(currentGroup.getId());
+        tasks.update(current);
+        Task other = addTask(BigDecimal.valueOf(2), "task.other", Task.State.READY, 0);
+        tx.commit();
+
+        JobFilter filter = new JobFilter();
+        filter.setId(BigDecimal.ONE);
+        JobView job = dao.view(filter).get(0);
+        assertEquals(current.getId(), job.getNextTaskRecordId());
+        assertEquals(BigDecimal.valueOf(2), job.getAssigneeUserId());
+        assertEquals(currentGroup.getId(), job.getAssigneeGroupId());
+        assertEquals("1", job.getTaskDoneUserId());
+
+        filter.setId(BigDecimal.valueOf(2));
+        JobView otherJob = dao.view(filter).get(0);
+        assertEquals(other.getId(), otherJob.getNextTaskRecordId());
+        assertNull(otherJob.getAssigneeUserId());
+        assertNull(otherJob.getAssigneeGroupId());
+
+        // Clearing assignment must also clear the job projection, independently of other tasks.
+        current = tasks.updateAssignment(current.getId(), false, null, current.getTimestamp());
+        tasks.updateAssignment(current.getId(), true, null, current.getTimestamp());
+        tx.commit();
+        filter.setId(BigDecimal.ONE);
+        job = dao.view(filter).get(0);
+        assertEquals(current.getId(), job.getNextTaskRecordId());
+        assertNull(job.getAssigneeUserId());
+        assertNull(job.getAssigneeGroupId());
+    }
+
+    private Task addTask(BigDecimal jobId, String profileName, Task.State state, Integer order) throws Exception {
         EmpireWorkflowTaskDao tasks = daos.createWorkflowTaskDao();
         tasks.setTransaction(tx);
         Task task = tasks.create();
@@ -247,6 +352,7 @@ public class EmpireWorkflowJobDaoTest {
         task.setPriority(1);
         task.setCreated(dbTimestamp);
         tasks.update(task);
+        return task;
     }
 
     @ParameterizedTest

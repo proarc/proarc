@@ -29,6 +29,7 @@ import cz.cas.lib.proarc.common.workflow.model.WorkflowUserGroup;
 import cz.cas.lib.proarc.common.workflow.model.JobView;
 import cz.cas.lib.proarc.common.workflow.model.MaterialView;
 import cz.cas.lib.proarc.common.workflow.model.TaskParameterView;
+import cz.cas.lib.proarc.common.workflow.model.Task;
 import cz.cas.lib.proarc.common.workflow.model.TaskView;
 import cz.cas.lib.proarc.common.workflow.profile.JobDefinitionView;
 import cz.cas.lib.proarc.common.workflow.profile.WorkflowItemView;
@@ -146,7 +147,7 @@ class WorkflowOpenApiTest {
             }
         }
         assertEquals(implemented, documented);
-        assertEquals(51, implemented.size());
+        assertEquals(53, implemented.size());
     }
 
     @Test
@@ -159,7 +160,7 @@ class WorkflowOpenApiTest {
                 "TaskUpdate", TaskUpdate.class, "TasksUpdate", TasksUpdate.class,
                 "DescriptionMetadataObject", DescriptionMetadata.class, "StringRecord", StringRecord.class));
         types.putAll(Map.of("Job", Job.class, "WorkflowUserGroup", WorkflowUserGroup.class,
-                "WorkflowLabel", WorkflowLabel.class, "WorkflowConversation", WorkflowConversation.class,
+                "Task", Task.class, "WorkflowLabel", WorkflowLabel.class, "WorkflowConversation", WorkflowConversation.class,
                 "Notification", Notification.class, "WorkflowMilestone", WorkflowMilestone.class));
         Set<String> differences = new HashSet<>();
         for (var entry : types.entrySet()) {
@@ -172,6 +173,38 @@ class WorkflowOpenApiTest {
             }
         }
         assertTrue(differences.isEmpty(), String.join("; ", differences));
+    }
+
+    @Test
+    void jobSummaryExposesCurrentTaskAssignmentsSeparatelyFromJobOwnership() throws Exception {
+        JobView job = new JobView();
+        job.setTimestamp(new Timestamp(123456789L));
+        job.setNextTaskRecordId(java.math.BigDecimal.valueOf(42));
+        job.setOwnerId(java.math.BigDecimal.ONE);
+        job.setGroupId(java.math.BigDecimal.TEN);
+        job.setAssigneeUserId(java.math.BigDecimal.valueOf(2));
+        job.setAssigneeGroupId(java.math.BigDecimal.valueOf(3));
+        JSONObject json = new JSONObject(mapper.writeValueAsString(new ProArcResponse<>(job)))
+                .getJSONObject("response").getJSONArray("data").getJSONObject(0);
+        assertEquals(42, json.getInt("nextTaskRecordId"));
+        assertEquals(2, json.getInt("assigneeUserId"));
+        assertEquals(3, json.getInt("assigneeGroupId"));
+        assertEquals(1, json.getInt("ownerId"));
+        assertEquals(10, json.getInt("groupId"));
+
+        job.setAssigneeUserId(null);
+        job.setAssigneeGroupId(null);
+        JSONObject unassigned = new JSONObject(mapper.writeValueAsString(new ProArcResponse<>(job)))
+                .getJSONObject("response").getJSONArray("data").getJSONObject(0);
+        assertTrue(unassigned.isNull("assigneeUserId"));
+        assertTrue(unassigned.isNull("assigneeGroupId"));
+        JSONObject properties = loadSpec().getJSONObject("components").getJSONObject("schemas")
+                .getJSONObject("JobView").getJSONObject("properties");
+        for (String field : Set.of("assigneeUserId", "assigneeGroupId")) {
+            assertEquals("number", properties.getJSONObject(field).getString("type"));
+            assertTrue(properties.getJSONObject(field).getBoolean("nullable"));
+            assertTrue(properties.getJSONObject(field).getBoolean("readOnly"));
+        }
     }
 
     @Test

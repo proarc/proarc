@@ -113,7 +113,7 @@ public class ProarcDatabaseV27 extends DBDatabase {
                 }
             }
             script.executeAll(schema.getDriver(), conn);
-            int version = schema.initVersion(conn, VERSION);
+            int version = schema.initVersion(conn, VERSION, 28);
             conn.commit();
             return version;
         } catch (RuntimeException | SQLException ex) {
