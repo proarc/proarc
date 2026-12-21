@@ -16,8 +16,13 @@
  */
 package cz.cas.lib.proarc.webapp.server.rest.v1;
 
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
+import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import cz.cas.lib.proarc.common.config.AppConfiguration;
@@ -35,6 +40,10 @@ import cz.cas.lib.proarc.common.storage.akubra.AkubraStorage;
 import cz.cas.lib.proarc.common.storage.fedora.FedoraStorage;
 import cz.cas.lib.proarc.common.user.UserProfile;
 import cz.cas.lib.proarc.mix.Mix;
+import cz.cas.lib.proarc.mix.CaptureDeviceType;
+import cz.cas.lib.proarc.mix.CameraSensorType;
+import cz.cas.lib.proarc.mix.ScannerSensorType;
+import cz.cas.lib.proarc.mix.OpticalResolutionUnitType;
 import cz.cas.lib.proarc.webapp.client.ds.RestConfig;
 import cz.cas.lib.proarc.webapp.client.widget.UserRole;
 import cz.cas.lib.proarc.webapp.server.ServerMessages;
@@ -49,6 +58,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.logging.Logger;
+import java.util.function.Function;
 import javax.servlet.http.HttpServletRequest;
 import javax.ws.rs.DELETE;
 import javax.ws.rs.FormParam;
@@ -180,10 +190,22 @@ public class DeviceResourceV1 {
         checkPermission(user, UserRole.PERMISSION_FUNCTION_DEVICE);
 
         try {
+            // Parse before creating the object so invalid metadata cannot leave an empty device.
             String owner = session.getUser().getUserName();
-            Device device = devRepo.addDevice(owner, model, "?", session.asFedoraLog());
+            String deviceLabel = label == null || label.isEmpty() ? "?" : label;
+            Device metadata = new Device();
+            metadata.setLabel(deviceLabel);
+            metadata.setModel(model);
+            readDeviceMetadata(metadata, description, premis);
+            Device device;
+            if (metadata.getDescription() != null || metadata.getAudioDescription() != null) {
+                device = devRepo.addDeviceWithMetadata(owner, model, deviceLabel, session.asFedoraLog(),
+                        metadata.getDescription(), metadata.getAudioDescription());
+            } else {
+                device = devRepo.addDevice(owner, model, deviceLabel, session.asFedoraLog());
+            }
             return new SmartGwtResponse<Device>(device);
-        } catch (DeviceException ex) {
+        } catch (DeviceException | IOException ex) {
             throw new WebApplicationException(ex);
         }
     }
@@ -209,15 +231,7 @@ public class DeviceResourceV1 {
         update.setId(id);
         update.setLabel(label);
         update.setModel(model);
-        if (description != null && !description.isEmpty()) {
-            description = normalizeDescription(description);
-            ObjectMapper jsMapper = JsonUtils.defaultObjectMapper();
-            Mix mix = jsMapper.readValue(description, Mix.class);
-            update.setDescription(mix);
-        }
-        if (premis != null && !premis.isEmpty()) {
-            update.create(premis);
-        }
+        readDeviceMetadata(update, description, premis);
         update.setTimestamp(timestamp);
         update.setAudioTimestamp(audiotimestamp);
         try {
@@ -229,7 +243,53 @@ public class DeviceResourceV1 {
         }
     }
 
-    private String normalizeDescription(String description) {
+    static void readDeviceMetadata(Device device, String description, String premis) throws IOException, DeviceException {
+        if (description != null && !description.isEmpty()) {
+            device.setDescription(parseDescription(description));
+        }
+        if (premis != null && !premis.isEmpty()) {
+            device.create(premis);
+        }
+    }
+
+    static Mix parseDescription(String description) throws IOException {
+        // The Angular client uses Java property names, while JAXB uses XML names
+        // (e.g. imageCaptureMetadata vs ImageCaptureMetadata), also in nested objects.
+        ObjectMapper mapper = JsonUtils.defaultObjectMapper().copy();
+        mapper.configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES, true);
+        SimpleModule enums = new SimpleModule();
+        addDeviceEnum(enums, CaptureDeviceType.class, CaptureDeviceType::fromValue);
+        addDeviceEnum(enums, ScannerSensorType.class, ScannerSensorType::fromValue);
+        addDeviceEnum(enums, CameraSensorType.class, CameraSensorType::fromValue);
+        addDeviceEnum(enums, OpticalResolutionUnitType.class, OpticalResolutionUnitType::fromValue);
+        mapper.registerModule(enums);
+        return mapper.readValue(normalizeDescription(description), Mix.class);
+    }
+
+    private static <E extends Enum<E>> void addDeviceEnum(SimpleModule module, Class<E> type,
+            Function<String, E> fromXmlValue) {
+        module.addDeserializer(type, new StdDeserializer<E>(type) {
+            @Override
+            public E deserialize(JsonParser parser, DeserializationContext context) throws IOException {
+                String value = parser.getValueAsString();
+                if (value == null) {
+                    throw context.mappingException(type);
+                }
+                try {
+                    // Client 2.4.17 sends Java enum names, older clients send XML values.
+                    return Enum.valueOf(type, value);
+                } catch (IllegalArgumentException ex) {
+                    try {
+                        return fromXmlValue.apply(value);
+                    } catch (IllegalArgumentException invalid) {
+                        throw context.weirdStringException(value, type, "Unknown device metadata value");
+                    }
+                }
+            }
+        });
+    }
+
+    private static String normalizeDescription(String description) {
         ObjectMapper jsMapper = JsonUtils.defaultObjectMapper();
         try {
             JsonNode root = jsMapper.readTree(description);
@@ -241,7 +301,7 @@ public class DeviceResourceV1 {
         }
     }
 
-    private JsonNode normalize(JsonNode node) {
+    private static JsonNode normalize(JsonNode node) {
         if (node == null) {
             return null;
         }
