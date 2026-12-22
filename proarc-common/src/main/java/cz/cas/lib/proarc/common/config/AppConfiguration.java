@@ -23,6 +23,7 @@ import cz.cas.lib.proarc.common.object.ndk.ModsRules;
 import cz.cas.lib.proarc.common.object.ndk.NdkPlugin;
 import cz.cas.lib.proarc.common.object.ndk.RdaRules;
 import cz.cas.lib.proarc.common.process.export.ExportParams;
+import cz.cas.lib.proarc.common.process.export.ExportPermissions;
 import cz.cas.lib.proarc.common.process.export.Kramerius4ExportOptions;
 import cz.cas.lib.proarc.common.process.export.KwisExportOptions;
 import cz.cas.lib.proarc.common.process.export.archive.ArchiveExportOptions;
@@ -361,6 +362,10 @@ public final class AppConfiguration {
 
     public ExportParams getExportParams() {
         return ExportParams.getParams(config);
+    }
+
+    public ExportPermissions getExportPermissions() {
+        return ExportPermissions.getOptions(config);
     }
 
     public KrameriusOptions getKrameriusOptions() {
