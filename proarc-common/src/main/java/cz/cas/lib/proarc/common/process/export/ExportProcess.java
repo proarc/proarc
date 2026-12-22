@@ -107,6 +107,7 @@ public final class ExportProcess implements Runnable {
     private final BatchManager batchManager;
     private final ExportOptions exportOptions;
     private final AppConfiguration config;
+    private final ExportPermissions permissions;
     private final AkubraConfiguration akubraConfiguration;
     private final UserProfile user;
 
@@ -114,6 +115,7 @@ public final class ExportProcess implements Runnable {
         this.exportOptions = exportOptions;
         this.batchManager = batchManager;
         this.config = config;
+        this.permissions = config.getExportPermissions();
         this.akubraConfiguration = akubraConfiguration;
         this.user = user;
     }
@@ -280,7 +282,7 @@ public final class ExportProcess implements Runnable {
                 export.run();
                 return BatchUtils.finishedExportSuccessfully(this.batchManager, batch, exportFolder.getAbsolutePath());
             } catch (Exception ex) {
-                String exportPath = MetsUtils.renameFolder(new File(outputPath), exportFolder, null);
+                String exportPath = MetsUtils.renameFolder(new File(outputPath), exportFolder, null, permissions);
                 return finishedExportWithError(this.batchManager, batch, exportPath, ex);
             } finally {
                 FileUtils.deleteDirectory(new File(imp));
@@ -336,7 +338,7 @@ public final class ExportProcess implements Runnable {
                         error.setDetails(error.getMessage());
                         return BatchUtils.finishedExportWithError(this.batchManager, batch, "Folder deleted.", error);
                     } else {
-                        String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, null);
+                        String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, null, permissions);
                         return BatchUtils.finishedExportWithError(this.batchManager, batch, exportPath, error);
                     }
                 }
@@ -370,7 +372,7 @@ public final class ExportProcess implements Runnable {
             List<NdkExport.Result> ndkResults = exportNdk.exportNdkArchive(targetFolder, params.getPids(), true, true, true, params.isIgnoreMissingUrnNbn(), exportOptions.getLog());
             for (NdkExport.Result r : ndkResults) {
                 if (r.getError() != null) {
-                    String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, target);
+                    String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, target, permissions);
                     finishedExportWithError(this.batchManager, batch, exportPath, r.getError());
                     throw r.getError();
                 }
@@ -379,7 +381,7 @@ public final class ExportProcess implements Runnable {
                         //MetsUtils.deleteFolder(r.getTargetFolder());
                         return BatchUtils.finishedExportWithError(this.batchManager, batch, targetFolder.getAbsolutePath(), r.getValidationError().getMessage());
                     } else {
-                        String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, target);
+                        String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, target, permissions);
                         return BatchUtils.finishedExportWithError(this.batchManager, batch, exportPath, r.getValidationError().getMessage());
                     }
                 }
@@ -397,11 +399,11 @@ public final class ExportProcess implements Runnable {
                                 if (params.getNoTifAvailableMessage() != null && !params.getNoTifAvailableMessage().isEmpty()) {
                                     File archivalCopiesDestination = new File(folder, config.getArchiveExportOptions().getArchivalCopyFolderName());
                                     if (!archivalCopiesDestination.mkdir()) {
-                                        String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, target);
+                                        String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, target, permissions);
                                         return BatchUtils.finishedExportWithWarning(this.batchManager, batch, exportPath, "Nepodařilo se vytvořit složku k archivním kopiím: " + archivalCopiesDestination.getAbsolutePath());
                                     }
                                     if (!archivalCopiesDestination.exists()) {
-                                        String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, target);
+                                        String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, target, permissions);
                                         return BatchUtils.finishedExportWithWarning(this.batchManager, batch, exportPath, "Nepodařilo se dostat do složky archivních kopií: " + archivalCopiesDestination.getAbsolutePath());
                                     }
                                     String filename = config.getArchiveExportOptions().getNoTifAvailableFileName();
@@ -409,34 +411,34 @@ public final class ExportProcess implements Runnable {
                                     String noTifAvailablePath = config.getArchiveExportOptions().getNoTifAvailablePath();
                                     File noTifAvailableSource = new File(noTifAvailablePath);
                                     if (noTifAvailableSource == null || !noTifAvailableSource.exists()) {
-                                        String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, target);
+                                        String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, target, permissions);
                                         return BatchUtils.finishedExportWithWarning(this.batchManager, batch, exportPath, "Nenalezen soubor, ktery se kopiruje v pripade chybejicich skenu: " + noTifAvailableSource.getAbsolutePath());
                                     }
                                     FileUtils.copyFile(noTifAvailableSource, new File(archivalCopiesDestination, noTifAvailableSource.getName()));
                                     createMd5File(archivalCopiesDestination);
                                 } else {
                                     if (archivalCopiesSource == null) {
-                                        String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, target);
+                                        String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, target, permissions);
                                         return BatchUtils.finishedExportWithWarning(this.batchManager, batch, exportPath, "Nedefinovana cesta k archivnim kopiim.");
                                     }
-                                    String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, target);
+                                    String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, target, permissions);
                                     return BatchUtils.finishedExportWithWarning(this.batchManager, batch, exportPath, "Nenalezena cesta k archivnim kopiim: " + archivalCopiesSource.getAbsolutePath());
                                 }
                             } else {
                                 File archivalCopiesDestination = new File(folder, config.getArchiveExportOptions().getArchivalCopyFolderName());
                                 if (!archivalCopiesDestination.mkdir()) {
-                                    String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, target);
+                                    String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, target, permissions);
                                     return BatchUtils.finishedExportWithWarning(this.batchManager, batch, exportPath, "Nepodařilo se vytvořit složku k archivním kopiím: " + archivalCopiesDestination.getAbsolutePath());
                                 }
                                 if (!archivalCopiesDestination.exists()) {
-                                    String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, target);
+                                    String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, target, permissions);
                                     return BatchUtils.finishedExportWithWarning(this.batchManager, batch, exportPath, "Nepodařilo se dostat do složky archivních kopií: " + archivalCopiesDestination.getAbsolutePath());
                                 }
                                 try {
                                     FileUtils.copyDirectory(archivalCopiesSource, archivalCopiesDestination);
                                 } catch (IOException ex) {
                                     ex.printStackTrace();
-                                    String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, target);
+                                    String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, target, permissions);
                                     return BatchUtils.finishedExportWithWarning(this.batchManager, batch, exportPath, "Nepodařilo se překopírovat obsah z " + archivalCopiesSource.getAbsolutePath() + " do " + archivalCopiesDestination.getAbsolutePath());
                                 }
                                 if (params.getAdditionalInfoMessage() != null && !params.getAdditionalInfoMessage().isEmpty()) {
@@ -450,7 +452,7 @@ public final class ExportProcess implements Runnable {
                 }
             } catch (Exception ex) {
                 ex.printStackTrace();
-                String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, target);
+                String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, target, permissions);
                 return BatchUtils.finishedExportWithWarning(this.batchManager, batch, exportPath, "Neočekávaná chyba " + ex.getMessage());
             }
 
@@ -469,7 +471,7 @@ public final class ExportProcess implements Runnable {
                     }
                 }
             }
-            MetsUtils.setPermission(targetFolder);
+            MetsUtils.setPermission(targetFolder, permissions);
             WorkflowExport exportWorkflow = new WorkflowExport(config, akubraConfiguration, user, exportOptions.getLocale());
             try {
                 exportWorkflow.export(targetFolder, ndkResults, exportOptions.getLog());
@@ -615,10 +617,10 @@ public final class ExportProcess implements Runnable {
 //                                error.getPid(), error.getMessage(), false, error.getDetails()));
 //                    }
 //                }
-                String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, null);
+                String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, null, permissions);
                 return finishedExportWithError(this.batchManager, batch, exportPath, status.getReslog().getExports());
             } else {
-                MetsUtils.setPermission(targetFolder);
+                MetsUtils.setPermission(targetFolder, permissions);
                 return BatchUtils.finishedExportSuccessfully(this.batchManager, batch, status.getTargetFolder().getAbsolutePath());
             }
         } catch (Exception ex) {
@@ -647,10 +649,10 @@ public final class ExportProcess implements Runnable {
 //                                error.getPid(), error.getMessage(), false, error.getDetails()));
 //                    }
 //                }
-                String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, null);
+                String exportPath = MetsUtils.renameFolder(exportFolder, targetFolder, null, permissions);
                 return finishedExportWithError(this.batchManager, batch, exportPath, status.getReslog().getExports());
             } else {
-                MetsUtils.setPermission(targetFolder);
+                MetsUtils.setPermission(targetFolder, permissions);
                 return BatchUtils.finishedExportSuccessfully(this.batchManager, batch, status.getTargetFolder().getAbsolutePath());
             }
         } catch (Exception ex) {
@@ -697,7 +699,7 @@ public final class ExportProcess implements Runnable {
             List<NdkExport.Result> ndkResults = export.export(exportFolder, params.getPids(), true, true, null, params.isIgnoreMissingUrnNbn(), exportOptions.getLog(), params.getKrameriusInstanceId(), params.getPolicy(), params.getLicense(), batch);
             for (NdkExport.Result r : ndkResults) {
                 if (r.getError() != null) {
-                    String exportPath = MetsUtils.renameFolder(exportFolder, r.getTargetFolder(), null);
+                    String exportPath = MetsUtils.renameFolder(exportFolder, r.getTargetFolder(), null, permissions);
                     batch = finishedExportWithError(this.batchManager, batch, exportPath, r.getError());
                     throw r.getError();
                 } else if (r.getValidationError() != null) {
@@ -705,11 +707,11 @@ public final class ExportProcess implements Runnable {
                         MetsUtils.deleteFolder(r.getTargetFolder());
                         batch = finishedExportWithError(batchManager, batch, r.getValidationError().getExceptions());
                     } else {
-                        String exportPath = MetsUtils.renameFolder(exportFolder, r.getTargetFolder(), null);
+                        String exportPath = MetsUtils.renameFolder(exportFolder, r.getTargetFolder(), null, permissions);
                         batch = finishedExportWithError(batchManager, batch, r.getValidationError().getExceptions());
                     }
                 } else {
-                    MetsUtils.setPermission(r.getTargetFolder());
+                    MetsUtils.setPermission(r.getTargetFolder(), permissions);
                     batch = BatchUtils.finishedExportSuccessfully(batchManager, batch, r.getTargetFolder().getAbsolutePath());
                 }
             }
@@ -784,7 +786,7 @@ public final class ExportProcess implements Runnable {
             File exportFolder = new File(exportUri);
             File target = export.export(exportFolder, params.getHierarchy(), params.getPids(), params.getDsIds(), batch);
 //            URI targetPath = user.getUserHomeUri().relativize(target.toURI());
-            MetsUtils.setPermission(target);
+            MetsUtils.setPermission(target, permissions);
             return BatchUtils.finishedExportSuccessfully(batchManager, batch, target.getAbsolutePath());
         } catch (Exception e) {
             return finishedExportWithError(batchManager, batch, batch.getFolder(), e);
@@ -806,15 +808,15 @@ public final class ExportProcess implements Runnable {
             File exportFolder = KrameriusOptions.getExportFolder(params.getKrameriusInstanceId(), user.getExportFolder(), config, KUtils.EXPORT_KRAMERIUS);
             Kramerius4Export.Result k4Result = export.export(exportFolder, params.getHierarchy(), exportOptions.getLog(), params.getKrameriusInstanceId(), batch, params.getPids().toArray(new String[params.getPids().size()]));
             if (k4Result.getException() != null) {
-                String exportPath = MetsUtils.renameFolder(exportFolder, k4Result.getFile(), null);
+                String exportPath = MetsUtils.renameFolder(exportFolder, k4Result.getFile(), null, permissions);
                 finishedExportWithError(this.batchManager, batch, exportPath, k4Result.getException());
                 throw k4Result.getException();
             } else if (k4Result.getValidationError() != null) {
-                String exportPath = MetsUtils.renameFolder(exportFolder, k4Result.getFile(), null);
+                String exportPath = MetsUtils.renameFolder(exportFolder, k4Result.getFile(), null, permissions);
                 return BatchUtils.finishedExportWithWarning(this.batchManager, batch, exportPath, k4Result.getValidationError().getExceptions());
 //                return logBatchFailure(batch, k4Result.getValidationError().getExceptions());
             } else {
-                MetsUtils.setPermission(exportFolder);
+                MetsUtils.setPermission(exportFolder, permissions);
 //                URI targetPath = user.getUserHomeUri().relativize(k4Result.getFile().toURI());
                 if (params.getKrameriusInstanceId() == null || params.getKrameriusInstanceId().isEmpty() || KRAMERIUS_INSTANCE_LOCAL.equals(params.getKrameriusInstanceId())) {
                     if (params.isBagit()) {
@@ -872,7 +874,7 @@ public final class ExportProcess implements Runnable {
         File exportFolder = new File(path);
         Kramerius4Export.Result target = export.export(exportFolder, params.getHierarchy(), exportOptions.getLog(), null, batch, params.getPids().toArray(new String[params.getPids().size()]));
         if (target.getException() != null) {
-            MetsUtils.renameFolder(exportFolder, target.getFile(), null);
+            MetsUtils.renameFolder(exportFolder, target.getFile(), null, permissions);
             throw target.getException();
         }
         return user.getUserHomeUri().relativize(target.getFile().toURI());
