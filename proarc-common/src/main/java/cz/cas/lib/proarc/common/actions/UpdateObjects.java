@@ -216,10 +216,22 @@ public class UpdateObjects {
         if (this.dateIssuedValue == null && this.agentValue == null && this.placeValue == null) {
             return;
         }
-        if (mods.getOriginInfo().isEmpty()) {
-            mods.getOriginInfo().add(new OriginInfoDefinition());
+        if (mods.getOriginInfo().stream().noneMatch(origin -> origin.getEventType() == null
+                || ModsConstants.VALUE_ORIGININFO_EVENTTYPE_PUBLICATION.equals(origin.getEventType()))) {
+            OriginInfoDefinition originInfo = new OriginInfoDefinition();
+            if (!mods.getRecordInfo().isEmpty()
+                    && !mods.getRecordInfo().get(0).getDescriptionStandard().isEmpty()
+                    && ModsConstants.VALUE_DESCRIPTIONSTANDARD_RDA.equalsIgnoreCase(
+                            mods.getRecordInfo().get(0).getDescriptionStandard().get(0).getValue())) {
+                originInfo.setEventType(ModsConstants.VALUE_ORIGININFO_EVENTTYPE_PUBLICATION);
+            }
+            mods.getOriginInfo().add(0, originInfo);
         }
         for (OriginInfoDefinition originInfo : mods.getOriginInfo()) {
+            if (originInfo.getEventType() != null
+                    && !ModsConstants.VALUE_ORIGININFO_EVENTTYPE_PUBLICATION.equals(originInfo.getEventType())) {
+                continue;
+            }
             if (this.dateIssuedValue != null) {
                 if (originInfo.getDateIssued().isEmpty()) {
                     originInfo.getDateIssued().add(new DateDefinition());
@@ -282,10 +294,13 @@ public class UpdateObjects {
                 && this.partNumberValue == null) {
             return;
         }
-        if (mods.getTitleInfo().isEmpty()) {
-            mods.getTitleInfo().add(new TitleInfoDefinition());
+        if (mods.getTitleInfo().stream().noneMatch(title -> title.getType() == null)) {
+            mods.getTitleInfo().add(0, new TitleInfoDefinition());
         }
         for (TitleInfoDefinition titleInfo : mods.getTitleInfo()) {
+            if (titleInfo.getType() != null) {
+                continue;
+            }
             if (this.titleValue != null) {
                 if (titleInfo.getTitle().isEmpty()) {
                     titleInfo.getTitle().add(new StringPlusLanguage());
@@ -334,8 +349,11 @@ public class UpdateObjects {
 
     private void setLocation(ModsDefinition mods) {
         if (this.siglaValue != null || this.signaturaValue != null) {
+            if (this.siglaValue != null && this.signaturaValue != null) {
+                mods.getLocation().clear();
+            }
             if (mods.getLocation().isEmpty()) {
-                mods.getLocation().add(new LocationDefinition());
+                mods.getLocation().add(0, new LocationDefinition());
             }
             for (LocationDefinition location : mods.getLocation()) {
                 if (this.siglaValue != null) {
