@@ -51,8 +51,6 @@ import cz.cas.lib.proarc.premis.LinkingAgentIdentifierComplexType;
 import cz.cas.lib.proarc.premis.LinkingEventIdentifierComplexType;
 import cz.cas.lib.proarc.premis.ObjectComplexType;
 import cz.cas.lib.proarc.premis.PremisUtils;
-import cz.cas.lib.proarc.premis.RelatedEventIdentificationComplexType;
-import cz.cas.lib.proarc.premis.RelationshipComplexType;
 import jakarta.xml.bind.JAXBElement;
 import java.io.IOException;
 import java.io.InputStream;
@@ -399,18 +397,10 @@ public final class SoftwareRepository {
         try {
             File object = (File) ((JAXBElement) xmlData.getAny().get(0)).getValue();
             if (object != null) {
-                if (!object.getRelationship().isEmpty()) {
-                    RelationshipComplexType relationship = object.getRelationship().get(0);
-                    RelatedEventIdentificationComplexType relationEvent = new RelatedEventIdentificationComplexType();
-                    relationEvent.setRelatedEventIdentifierType(eventIdentifierType);
-                    relationEvent.setRelatedEventIdentifierValue(eventIdentifierValue);
-                    relationship.getRelatedEventIdentification().add(relationEvent);
-                } else {
-                    LinkingEventIdentifierComplexType linkingEvent = new LinkingEventIdentifierComplexType();
-                    linkingEvent.setLinkingEventIdentifierType(eventIdentifierType);
-                    linkingEvent.setLinkingEventIdentifierValue(eventIdentifierValue);
-                    object.getLinkingEventIdentifier().add(linkingEvent);
-                }
+                LinkingEventIdentifierComplexType linkingEvent = new LinkingEventIdentifierComplexType();
+                linkingEvent.setLinkingEventIdentifierType(eventIdentifierType);
+                linkingEvent.setLinkingEventIdentifierValue(eventIdentifierValue);
+                object.getLinkingEventIdentifier().add(linkingEvent);
             }
         } catch (Exception ex) {
             LOG.warning(ex.getMessage());

@@ -222,7 +222,7 @@ public class SoftwareResourceV1 {
                 update = true;
             }
             if (type != null && !type.isEmpty()) {
-                String defaultDescription = SoftwareUtils.createDefaultDescription(model, type);
+                String defaultDescription = SoftwareUtils.createDefaultDescription(model, type, label);
                 Mets defaultMets = MetsUtils.unmarshalMets(new StreamSource(new StringReader(defaultDescription)));
                 defaultMets = devRepo.fixMetsAccordingModel(model, defaultMets);
                 software.setDescription(defaultMets);
