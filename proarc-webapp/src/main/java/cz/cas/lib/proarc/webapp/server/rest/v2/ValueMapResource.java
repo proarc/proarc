@@ -89,7 +89,7 @@ public class ValueMapResource extends ValueMapResourceV1 {
     @GET
     @Path(ValueMapResourceApi.TUZKA_OCR_DOMAIN)
     @Produces(MediaType.APPLICATION_JSON)
-    public ProArcResponse<ValueMap> getTuzkaOcrDomains(@QueryParam("profile") String profileId) {
+    public ProArcResponse<ValueMap> getTuzkaOcrEngine(@QueryParam("profile") String profileId) {
         try {
             return super.getTuzkaOcrEngine(profileId);
         } catch (Exception ex) {
