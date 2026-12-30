@@ -36,6 +36,33 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OpenApiSpecificationTest {
 
+    @Test
+    void ocrDiscoveryDocumentsOptionalProfileForBothApiVersions() throws Exception {
+        JSONObject paths = loadSpec().getJSONObject("paths");
+        assertEquals("getOcrDefaults", paths.getJSONObject("/valuemap/ocr").getJSONObject("get").getString("operationId"));
+        for (String endpoint : List.of("/valuemap/ocr", "/valuemap/pero", "/valuemap/tuzka")) {
+            JSONObject parameter = paths.getJSONObject(endpoint).getJSONObject("get").getJSONArray("parameters").getJSONObject(0);
+            assertEquals("profile", parameter.getString("name"));
+            assertEquals("query", parameter.getString("in"));
+            assertEquals("string", parameter.getJSONObject("schema").getString("type"));
+            assertFalse(parameter.optBoolean("required"));
+        }
+        for (Class<?> resource : List.of(
+                cz.cas.lib.proarc.webapp.server.rest.v1.ValueMapResourceV1.class,
+                cz.cas.lib.proarc.webapp.server.rest.v2.ValueMapResource.class)) {
+            for (String endpoint : List.of("ocr", "pero", "tuzka")) {
+                var method = java.util.Arrays.stream(resource.getDeclaredMethods())
+                        .filter(candidate -> candidate.isAnnotationPresent(jakarta.ws.rs.GET.class))
+                        .filter(candidate -> candidate.isAnnotationPresent(jakarta.ws.rs.Path.class))
+                        .filter(candidate -> endpoint.equals(candidate.getAnnotation(jakarta.ws.rs.Path.class).value()))
+                        .findFirst().orElseThrow();
+                assertEquals(1, method.getParameterCount(), method.toString());
+                assertEquals(String.class, method.getParameterTypes()[0]);
+                assertEquals("profile", method.getParameters()[0].getAnnotation(jakarta.ws.rs.QueryParam.class).value());
+            }
+        }
+    }
+
     private static final Set<String> HTTP_METHODS = Set.of("get", "post", "put", "delete", "patch");
 
     @Test
@@ -266,8 +293,8 @@ class OpenApiSpecificationTest {
         assertEquals("../rest/v2", spec.getJSONArray("servers").getJSONObject(0).getString("url"));
 
         JSONObject paths = spec.getJSONObject("paths");
-        assertEquals(187, paths.length());
-        assertEquals(227, countOperations(paths));
+        assertEquals(189, paths.length());
+        assertEquals(229, countOperations(paths));
         assertTrue(paths.has("/authorities"));
         assertTrue(paths.has("/bibliographies/query"));
         assertTrue(paths.has("/device"));
@@ -514,6 +541,51 @@ class OpenApiSpecificationTest {
         assertTrue(profileStateParams.has("software"));
         assertTrue(profileStateParams.has("ocrEngine"));
         assertTrue(profileStateParams.has("metakatEngine"));
+    }
+
+    @Test
+    void ocrEndpointsAcceptAndDocumentProviderAndTuzkaEngine() throws Exception {
+        JSONObject paths = loadSpec().getJSONObject("paths");
+        for (String path : List.of("/import/batch", "/import/batches", "/import/generate",
+                "/import/generateAlto", "/object/generateAlto")) {
+            JSONObject properties = formRequestProperties(paths.getJSONObject(path).getJSONObject("post"));
+            assertEquals(List.of("pero", "tuzka"), properties.getJSONObject("ocrProvider").getJSONArray("enum").toList());
+            assertEquals("string", properties.getJSONObject("tuzkaOcrEngine").getString("type"));
+            assertFalse(properties.has("tuzkaOcrDomain"));
+        }
+        assertEquals("getTuzkaOcrDomains", paths.getJSONObject("/valuemap/tuzka").getJSONObject("get").getString("operationId"));
+        for (Class<?> resource : List.of(
+                cz.cas.lib.proarc.webapp.server.rest.v1.ImportResourceV1.class,
+                cz.cas.lib.proarc.webapp.server.rest.v2.ImportResource.class,
+                cz.cas.lib.proarc.webapp.server.rest.v1.DigitalObjectResourceV1.class,
+                cz.cas.lib.proarc.webapp.server.rest.v2.DigitalObjectResource.class)) {
+            Set<String> expectedPaths = resource.getSimpleName().startsWith("Import")
+                    ? Set.of("batch", "batches", "generate", "generateAlto") : Set.of("generateAlto");
+            Set<String> checkedPaths = new HashSet<>();
+            for (var method : resource.getDeclaredMethods()) {
+                var path = method.getAnnotation(jakarta.ws.rs.Path.class);
+                if (!method.isAnnotationPresent(jakarta.ws.rs.POST.class)
+                        || path == null || !expectedPaths.contains(path.value())) continue;
+                checkedPaths.add(path.value());
+                Map<String, Class<?>> formParams = new LinkedHashMap<>();
+                for (var parameter : method.getParameters()) {
+                    var form = parameter.getAnnotation(jakarta.ws.rs.FormParam.class);
+                    if (form != null) formParams.put(form.value(), parameter.getType());
+                }
+                assertEquals(String.class, formParams.get("ocrProvider"), method.toString());
+                assertEquals(String.class, formParams.get("tuzkaOcrEngine"), method.toString());
+                if ("generateAlto".equals(path.value())) {
+                    assertEquals(Integer.class, formParams.get("peroOcrEngine"), method.toString());
+                }
+            }
+            assertEquals(expectedPaths, checkedPaths, resource.getName());
+        }
+        for (String path : List.of("/import/generateAlto", "/object/generateAlto")) {
+            JSONObject engine = formRequestProperties(paths.getJSONObject(path).getJSONObject("post"))
+                    .getJSONObject("peroOcrEngine");
+            assertEquals("integer", engine.getString("type"));
+            assertEquals("int32", engine.getString("format"));
+        }
     }
 
     @Test
@@ -773,7 +845,7 @@ class OpenApiSpecificationTest {
             assertTrue(pathOperationCount > 0, path);
         }
 
-        assertEquals(227, operationCount);
+        assertEquals(229, operationCount);
         assertTrue(responseCount > operationCount);
     }
 
