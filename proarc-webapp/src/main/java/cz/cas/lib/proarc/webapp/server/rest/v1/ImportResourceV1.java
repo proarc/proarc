@@ -27,6 +27,7 @@ import cz.cas.lib.proarc.common.dao.BatchUtils;
 import cz.cas.lib.proarc.common.dao.BatchView;
 import cz.cas.lib.proarc.common.dao.BatchViewFilter;
 import cz.cas.lib.proarc.common.externalApp.ltpCesnet.CesnetTokenStore;
+import cz.cas.lib.proarc.common.ocr.OcrProcessorFactory;
 import cz.cas.lib.proarc.common.process.BatchManager;
 import cz.cas.lib.proarc.common.process.BatchManager.BatchItemObject;
 import cz.cas.lib.proarc.common.process.InternalExternalDispatcher;
@@ -44,7 +45,6 @@ import cz.cas.lib.proarc.common.storage.DigitalObjectException;
 import cz.cas.lib.proarc.common.storage.PageView;
 import cz.cas.lib.proarc.common.storage.PageView.Item;
 import cz.cas.lib.proarc.common.storage.Storage;
-import cz.cas.lib.proarc.common.storage.StringEditor;
 import cz.cas.lib.proarc.common.storage.akubra.AkubraConfiguration;
 import cz.cas.lib.proarc.common.storage.akubra.AkubraConfigurationFactory;
 import cz.cas.lib.proarc.common.storage.akubra.AkubraImport;
@@ -100,12 +100,12 @@ import static cz.cas.lib.proarc.common.process.imports.ImportFileScanner.IMPORT_
 import static cz.cas.lib.proarc.common.process.imports.ImportProcess.TMP_DIR_NAME;
 import static cz.cas.lib.proarc.webapp.server.rest.RestConsts.ERR_BATCH_CANNOT_BE_STOPED;
 import static cz.cas.lib.proarc.webapp.server.rest.RestConsts.ERR_NO_PERMISSION;
-import static cz.cas.lib.proarc.webapp.server.rest.RestConsts.PERMISSION_FUNCTION_PREPARE_BATCH;
 import static cz.cas.lib.proarc.webapp.server.rest.RestConsts.PERMISSION_FUNCTION_CHECK_BATCH;
+import static cz.cas.lib.proarc.webapp.server.rest.RestConsts.PERMISSION_FUNCTION_PREPARE_BATCH;
 import static cz.cas.lib.proarc.webapp.server.rest.RestConsts.PERMISSION_FUNCTION_SYS_ADMIN;
 import static cz.cas.lib.proarc.webapp.server.rest.RestConsts.URL_API_VERSION_1;
-import static cz.cas.lib.proarc.webapp.server.rest.UserPermission.checkPermission;
 import static cz.cas.lib.proarc.webapp.server.rest.UserPermission.canAccessImportBatch;
+import static cz.cas.lib.proarc.webapp.server.rest.UserPermission.checkPermission;
 import static cz.cas.lib.proarc.webapp.server.rest.UserPermission.hasPermission;
 
 /**
@@ -286,7 +286,7 @@ public class ImportResourceV1 {
     private ProfileStates.Params createProfileParams(ConfigurationProfile profile, boolean device, boolean software, boolean indexAndType, boolean metakatEngine, Boolean ocrEngine, Boolean pids) {
         ImportProfile importProfile = appConfig.getImportConfiguration(profile);
         if (ocrEngine == null) {
-            ocrEngine = importProfile.getRequiredDatastreamId().contains(StringEditor.OCR_ALTO_GEN_ID);
+            ocrEngine = importProfile.isOcrGenerationEnabled();
         }
         return new ProfileStates.Params(device, software, ocrEngine, metakatEngine, indexAndType, pids);
     }
@@ -307,7 +307,9 @@ public class ImportResourceV1 {
             @FormParam(ImportResourceApi.IMPORT_BATCH_PERO_OCR_ENGINE) Integer peroOcrEngine,
             @FormParam(ImportResourceApi.IMPORT_BATCH_METAKAT_ENGINE) String metakatEngine,
             @FormParam(ImportResourceApi.BATCH_NIGHT_ONLY) @DefaultValue("false") Boolean isNightOnly,
-            @FormParam(ImportResourceApi.IMPORT_BATCH_PIDS) List<String> pids
+            @FormParam(ImportResourceApi.IMPORT_BATCH_PIDS) List<String> pids,
+            @FormParam(ImportResourceApi.OCR_PROVIDER) String ocrProvider,
+            @FormParam(ImportResourceApi.IMPORT_BARCH_TUZKA_OCR_ENGINE) String tuzkaOcrEngine
     ) throws URISyntaxException, IOException {
 
         LOG.log(Level.FINE, "import path: {0}, indices: {1}, device: {2}, software: {3}",
@@ -326,7 +328,7 @@ public class ImportResourceV1 {
             for (File importFile : folder.listFiles()) {
                 if (importFile.exists() && importFile.isDirectory()) {
                     ImportProcess process = ImportProcess.prepare(importFile, importFile.getName(), user,
-                            importManager, device, software, generateIndex, true, generatePageType, priority, useNewMetadata, useOriginalMetadata, peroOcrEngine, metakatEngine, isNightOnly, createListOfPids(pids), appConfig.getImportConfiguration(profile), appConfig);
+                            importManager, device, software, generateIndex, true, generatePageType, priority, useNewMetadata, useOriginalMetadata, peroOcrEngine, metakatEngine, isNightOnly, createListOfPids(pids), appConfig.getImportConfiguration(profile), appConfig, ocrProvider, tuzkaOcrEngine);
                     ImportDispatcher.getDefault().addImport(process);
                     listBatches.add(process.getBatch());
                 }
@@ -334,7 +336,7 @@ public class ImportResourceV1 {
             return new ProArcResponse<BatchView>();
         } else {
             ImportProcess process = ImportProcess.prepare(folder, folderPath, user,
-                    importManager, device, software, generateIndex, generatePageType, priority, useNewMetadata, useOriginalMetadata, peroOcrEngine, metakatEngine, isNightOnly, createListOfPids(pids), appConfig.getImportConfiguration(profile), appConfig);
+                    importManager, device, software, generateIndex, false, generatePageType, priority, useNewMetadata, useOriginalMetadata, peroOcrEngine, metakatEngine, isNightOnly, createListOfPids(pids), appConfig.getImportConfiguration(profile), appConfig, ocrProvider, tuzkaOcrEngine);
             ImportDispatcher.getDefault().addImport(process);
             Batch batch = process.getBatch();
             return new ProArcResponse<BatchView>(importManager.viewBatch(batch.getId()));
@@ -345,7 +347,9 @@ public class ImportResourceV1 {
     @Path(ImportResourceApi.BATCH_GENERATE_PATH)
     @Produces({MediaType.APPLICATION_XML, MediaType.APPLICATION_JSON})
     public ProArcResponse<BatchView> newBatch(
-            @FormParam(ImportResourceApi.IMPORT_BATCH_FOLDER) @DefaultValue("") String path
+            @FormParam(ImportResourceApi.IMPORT_BATCH_FOLDER) @DefaultValue("") String path,
+            @FormParam(ImportResourceApi.OCR_PROVIDER) String ocrProvider,
+            @FormParam(ImportResourceApi.IMPORT_BARCH_TUZKA_OCR_ENGINE) String tuzkaOcrEngine
     ) throws URISyntaxException, IOException {
         LOG.log(Level.INFO, "generating for path: {0}", new Object[]{path});
         String folderPath = validateParentPath(path);
@@ -357,7 +361,7 @@ public class ImportResourceV1 {
         File importFolder = new File(folderUri);
         ConfigurationProfile profile = findImportProfile(null, ConfigurationProfile.GENERATE_ALTO_OCR);
         ImportProcess process = ImportProcess.prepare(importFolder, folderPath, user,
-                importManager, null, null, false, false, null, false, false, null, null, false, null, appConfig.getImportConfiguration(profile), appConfig);
+                importManager, null, null, false, false, false, null, false, false, null, null, false, null, appConfig.getImportConfiguration(profile), appConfig, ocrProvider, tuzkaOcrEngine);
         ImportDispatcher.getDefault().addImport(process);
         Batch batch = process.getBatch();
         return new ProArcResponse<BatchView>(importManager.viewBatch(batch.getId()));
@@ -380,7 +384,9 @@ public class ImportResourceV1 {
             @FormParam(ImportResourceApi.IMPORT_BATCH_PERO_OCR_ENGINE) Integer peroOcrEngine,
             @FormParam(ImportResourceApi.IMPORT_BATCH_METAKAT_ENGINE) String metakatEngine,
             @FormParam(ImportResourceApi.BATCH_NIGHT_ONLY) @DefaultValue("false") Boolean isNightOnly,
-            @FormParam(ImportResourceApi.IMPORT_BATCH_PIDS) List<String> pids
+            @FormParam(ImportResourceApi.IMPORT_BATCH_PIDS) List<String> pids,
+            @FormParam(ImportResourceApi.OCR_PROVIDER) String ocrProvider,
+            @FormParam(ImportResourceApi.IMPORT_BARCH_TUZKA_OCR_ENGINE) String tuzkaOcrEngine
     ) throws URISyntaxException, IOException {
 
         LOG.log(Level.FINE, "import path: {0}, indices: {1}, device: {2}",
@@ -400,7 +406,7 @@ public class ImportResourceV1 {
                 File folder = new File(folderUri);
                 ConfigurationProfile profile = findImportProfile(null, profileId);
                 ImportProcess process = ImportProcess.prepare(folder, folderPath, user,
-                        importManager, device, software, generateIndex, generatePageType, priority, useNewMetadata, useOriginalMetadata, peroOcrEngine, metakatEngine, isNightOnly, createListOfPids(pids), appConfig.getImportConfiguration(profile), appConfig);
+                        importManager, device, software, generateIndex, false, generatePageType, priority, useNewMetadata, useOriginalMetadata, peroOcrEngine, metakatEngine, isNightOnly, createListOfPids(pids), appConfig.getImportConfiguration(profile), appConfig, ocrProvider, tuzkaOcrEngine);
                 ImportDispatcher.getDefault().addImport(process);
                 listBatches.add(process.getBatch());
             } catch (IOException ex) {
@@ -1020,7 +1026,10 @@ public class ImportResourceV1 {
     @Produces({MediaType.APPLICATION_JSON})
     public ProArcResponse<DigitalObjectResourceV1.InternalExternalProcessResult> generateAlto(
             @FormParam(ImportResourceApi.IMPORT_BATCH_FOLDER) @DefaultValue("") String path,
-            @FormParam(ImportResourceApi.BATCH_NIGHT_ONLY) @DefaultValue("false") Boolean isNightOnly
+            @FormParam(ImportResourceApi.BATCH_NIGHT_ONLY) @DefaultValue("false") Boolean isNightOnly,
+            @FormParam(ImportResourceApi.OCR_PROVIDER) String ocrProvider,
+            @FormParam(ImportResourceApi.IMPORT_BARCH_TUZKA_OCR_ENGINE) String tuzkaOcrEngine,
+            @FormParam(ImportResourceApi.IMPORT_BATCH_PERO_OCR_ENGINE) Integer peroOcrEngine
     ) throws IOException, URISyntaxException {
         if (path == null || path.isEmpty()) {
             throw RestException.plainText(Status.BAD_REQUEST, "missing values in parameter \"folderPath\".");
@@ -1034,7 +1043,11 @@ public class ImportResourceV1 {
         File folder = new File(folderUri);
 
         BatchParams params = new BatchParams(Collections.singletonList(folderPath));
-        Batch batch = BatchUtils.addNewExternalBatch(this.importManager, folderPath, user, Batch.EXTERNAL_PERO, isNightOnly, params);
+        params.setImportFolder(folder.getAbsolutePath());
+        OcrProcessorFactory.configure(params, appConfig.getImportConfiguration(), ocrProvider, tuzkaOcrEngine);
+        params.setPeroOcrEngine(peroOcrEngine);
+        String ocrProfile = "tuzka".equals(params.getOcrProvider()) ? Batch.EXTERNAL_TUZKA : Batch.EXTERNAL_PERO;
+        Batch batch = BatchUtils.addNewExternalBatch(this.importManager, folderPath, user, ocrProfile, isNightOnly, params);
 
         InternalExternalProcess process = InternalExternalProcess.prepare(appConfig, akubraConfiguration, batch, importManager, user, session.asFedoraLog(), session.getLocale(httpHeaders), folder);
         InternalExternalDispatcher.getDefault().addInternalExternalProcess(process);

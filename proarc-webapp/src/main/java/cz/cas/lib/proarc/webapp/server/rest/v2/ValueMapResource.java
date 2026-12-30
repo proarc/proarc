@@ -25,6 +25,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
@@ -64,9 +65,9 @@ public class ValueMapResource extends ValueMapResourceV1 {
     @GET
     @Path(ValueMapResourceApi.PERO_OCR_ENGINE)
     @Produces({MediaType.APPLICATION_JSON})
-    public ProArcResponse<ValueMap> getPeroOcrEngines() {
+    public ProArcResponse<ValueMap> getPeroOcrEngines(@QueryParam("profile") String profileId) {
         try {
-            return super.getPeroOcrEngines();
+            return super.getPeroOcrEngines(profileId);
         } catch (Throwable t) {
             LOG.log(Level.SEVERE, t.getMessage(), t);
             return ProArcResponse.asError(t);
@@ -82,6 +83,30 @@ public class ValueMapResource extends ValueMapResourceV1 {
         } catch (Throwable t) {
             LOG.log(Level.SEVERE, t.getMessage(), t);
             return ProArcResponse.asError(t);
+        }
+    }
+
+    @GET
+    @Path(ValueMapResourceApi.TUZKA_OCR_DOMAIN)
+    @Produces(MediaType.APPLICATION_JSON)
+    public ProArcResponse<ValueMap> getTuzkaOcrDomains(@QueryParam("profile") String profileId) {
+        try {
+            return super.getTuzkaOcrEngine(profileId);
+        } catch (Exception ex) {
+            LOG.log(Level.SEVERE, ex.getMessage(), ex);
+            return ProArcResponse.asError(ex);
+        }
+    }
+
+    @GET
+    @Path(ValueMapResourceApi.OCR_DEFAULTS)
+    @Produces(MediaType.APPLICATION_JSON)
+    public ProArcResponse<ValueMap> getOcrDefaults(@QueryParam("profile") String profileId) {
+        try {
+            return super.getOcrDefaults(profileId);
+        } catch (Exception ex) {
+            LOG.log(Level.SEVERE, ex.getMessage(), ex);
+            return ProArcResponse.asError(ex);
         }
     }
 

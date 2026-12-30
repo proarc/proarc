@@ -131,10 +131,12 @@ public class ImportResource extends ImportResourceV1 {
             @FormParam(ImportResourceApi.IMPORT_BATCH_PERO_OCR_ENGINE) Integer peroOcrEngine,
             @FormParam(ImportResourceApi.IMPORT_BATCH_METAKAT_ENGINE) String metakatEngine,
             @FormParam(ImportResourceApi.BATCH_NIGHT_ONLY) @DefaultValue("false") Boolean isNightOnly,
-            @FormParam(ImportResourceApi.IMPORT_BATCH_PIDS) List<String> pids
+            @FormParam(ImportResourceApi.IMPORT_BATCH_PIDS) List<String> pids,
+            @FormParam(ImportResourceApi.OCR_PROVIDER) String ocrProvider,
+            @FormParam(ImportResourceApi.IMPORT_BARCH_TUZKA_OCR_ENGINE) String tuzkaOcrEngine
     ) {
         try {
-            return super.newBatch(path, device, software, generateIndex, generatePageType, profileId, priority, useNewMetadata, useOriginalMetadata, peroOcrEngine, metakatEngine, isNightOnly, pids);
+            return super.newBatch(path, device, software, generateIndex, generatePageType, profileId, priority, useNewMetadata, useOriginalMetadata, peroOcrEngine, metakatEngine, isNightOnly, pids, ocrProvider, tuzkaOcrEngine);
         } catch (Throwable t) {
             LOG.log(Level.SEVERE, t.getMessage(), t);
             return ProArcResponse.asError(t);
@@ -145,10 +147,12 @@ public class ImportResource extends ImportResourceV1 {
     @Path(ImportResourceApi.BATCH_GENERATE_PATH)
     @Produces({MediaType.APPLICATION_XML, MediaType.APPLICATION_JSON})
     public ProArcResponse<BatchView> newBatch(
-            @FormParam(ImportResourceApi.IMPORT_BATCH_FOLDER) @DefaultValue("") String path
+            @FormParam(ImportResourceApi.IMPORT_BATCH_FOLDER) @DefaultValue("") String path,
+            @FormParam(ImportResourceApi.OCR_PROVIDER) String ocrProvider,
+            @FormParam(ImportResourceApi.IMPORT_BARCH_TUZKA_OCR_ENGINE) String tuzkaOcrEngine
     ) {
         try {
-            return super.newBatch(path);
+            return super.newBatch(path, ocrProvider, tuzkaOcrEngine);
         } catch (Throwable t) {
             LOG.log(Level.SEVERE, t.getMessage(), t);
             return ProArcResponse.asError(t);
@@ -172,10 +176,12 @@ public class ImportResource extends ImportResourceV1 {
             @FormParam(ImportResourceApi.IMPORT_BATCH_PERO_OCR_ENGINE) Integer peroOcrEngine,
             @FormParam(ImportResourceApi.IMPORT_BATCH_METAKAT_ENGINE) String metakatEngine,
             @FormParam(ImportResourceApi.BATCH_NIGHT_ONLY) @DefaultValue("false") Boolean isNightOnly,
-            @FormParam(ImportResourceApi.IMPORT_BATCH_PIDS) List<String> pids
+            @FormParam(ImportResourceApi.IMPORT_BATCH_PIDS) List<String> pids,
+            @FormParam(ImportResourceApi.OCR_PROVIDER) String ocrProvider,
+            @FormParam(ImportResourceApi.IMPORT_BARCH_TUZKA_OCR_ENGINE) String tuzkaOcrEngine
     ) {
         try {
-            return super.newBatches(pathes, device, software, generateIndex, generatePageType, profileId, priority, useNewMetadata, useOriginalMetadata, peroOcrEngine, metakatEngine, isNightOnly, pids);
+            return super.newBatches(pathes, device, software, generateIndex, generatePageType, profileId, priority, useNewMetadata, useOriginalMetadata, peroOcrEngine, metakatEngine, isNightOnly, pids, ocrProvider, tuzkaOcrEngine);
         } catch (Throwable t) {
             LOG.log(Level.SEVERE, t.getMessage(), t);
             return ProArcResponse.asError(t);
@@ -366,10 +372,13 @@ public class ImportResource extends ImportResourceV1 {
     @Produces({MediaType.APPLICATION_JSON})
     public ProArcResponse<DigitalObjectResourceV1.InternalExternalProcessResult> generateAlto(
             @FormParam(ImportResourceApi.IMPORT_BATCH_FOLDER) @DefaultValue("") String path,
-            @FormParam(ImportResourceApi.BATCH_NIGHT_ONLY) @DefaultValue("false") Boolean isNightOnly
+            @FormParam(ImportResourceApi.BATCH_NIGHT_ONLY) @DefaultValue("false") Boolean isNightOnly,
+            @FormParam(ImportResourceApi.OCR_PROVIDER) String ocrProvider,
+            @FormParam(ImportResourceApi.IMPORT_BARCH_TUZKA_OCR_ENGINE) String tuzkaOcrEngine,
+            @FormParam(ImportResourceApi.IMPORT_BATCH_PERO_OCR_ENGINE) Integer peroOcrEngine
     ) {
         try {
-            return super.generateAlto(path, isNightOnly);
+            return super.generateAlto(path, isNightOnly, ocrProvider, tuzkaOcrEngine, peroOcrEngine);
         } catch (Throwable t) {
             LOG.log(Level.SEVERE, t.getMessage(), t);
             return ProArcResponse.asError(t);

@@ -1,8 +1,10 @@
 package cz.cas.lib.proarc.common.process.imports;
 
 import cz.cas.lib.proarc.common.config.AppConfiguration;
+import cz.cas.lib.proarc.common.dao.BatchParams;
+import cz.cas.lib.proarc.common.ocr.OcrProcessor;
+import cz.cas.lib.proarc.common.ocr.OcrProcessorFactory;
 import cz.cas.lib.proarc.common.process.BatchManager;
-import cz.cas.lib.proarc.common.externalApp.peroOcr.PeroOcrProcessor;
 import java.io.File;
 import java.io.IOException;
 import java.io.StringWriter;
@@ -83,16 +85,17 @@ public class GeneratorAltoOcr implements ImportHandler {
     public static File[] generateOcrAndAlto(File imageFile, File outputBaseFile,
                                             ImportProcess.ImportOptions importConfig) throws IOException {
         ImportProfile config = importConfig.getConfig();
-        File[] outputFiles = PeroOcrProcessor.getOcrFiles(
+        File[] outputFiles = OcrProcessor.getOcrFiles(
                 outputBaseFile, config.getPlainOcrFileSuffix(), config.getAltoFileSuffix());
         if (outputFiles[0].exists() && outputFiles[1].exists()) {
             LOG.fine("Skipping file " + imageFile.getName() + " - files exist");
             return outputFiles;
         }
 
-        Integer peroOcrEngine = getPeroOcrEngine(importConfig);
         StringWriter log = new StringWriter();
-        PeroOcrProcessor ocrProcessor = new PeroOcrProcessor(config.getOcrGenProcessor(), peroOcrEngine, log);
+        BatchParams params = importConfig.getBatch() == null ? null : importConfig.getBatch().getParamsAsObject();
+        if (params == null && importConfig.getBatch() != null) params = new BatchParams();
+        OcrProcessor ocrProcessor = OcrProcessorFactory.create(config, params, log);
         try {
             boolean processed = ocrProcessor.process(
                     imageFile.getAbsolutePath(),
@@ -100,10 +103,12 @@ public class GeneratorAltoOcr implements ImportHandler {
                     outputFiles[1].getAbsolutePath());
             if (processed) {
                 LOG.info("OCR GENERATED SUCCESSFULLY for " + imageFile.getAbsolutePath());
+            } else {
+                throw new IOException("OCR service did not produce results");
             }
-        } catch (JSONException ex) {
+        } catch (JSONException | IOException ex) {
             LOG.severe("Generating OCR for " + imageFile.getName() + " failed: " + ex.getMessage());
-            throw new IOException("PERO OCR log for " + imageFile.getAbsolutePath()
+            throw new IOException("OCR log for " + imageFile.getAbsolutePath()
                     + System.lineSeparator() + log, ex);
         }
         if (!outputFiles[0].exists() || !outputFiles[1].exists()) {
@@ -113,12 +118,4 @@ public class GeneratorAltoOcr implements ImportHandler {
         return outputFiles;
     }
 
-    private static Integer getPeroOcrEngine(ImportProcess.ImportOptions importConfig) {
-        try {
-            Integer peroOcrEngine = importConfig.getBatch().getParamsAsObject().getPeroOcrEngine();
-            return peroOcrEngine == null || peroOcrEngine < 0 ? 1 : peroOcrEngine;
-        } catch (NullPointerException ex) {
-            return 1;
-        }
-    }
 }

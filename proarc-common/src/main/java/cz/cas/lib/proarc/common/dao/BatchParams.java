@@ -52,7 +52,9 @@ public class BatchParams {
     private Boolean purge;
     private Boolean restore;
     private String type;
+    private String ocrProvider;
     private Integer peroOcrEngine;
+    private String tuzkaOcrEngine;
     private String metakatEngine;
     private String notBefore;
     private String notAfter;
@@ -81,6 +83,24 @@ public class BatchParams {
     }
 
     public BatchParams() {
+    }
+
+    @XmlElement(name = "ocrProvider")
+    public String getOcrProvider() {
+        return ocrProvider;
+    }
+
+    public void setOcrProvider(String ocrProvider) {
+        this.ocrProvider = ocrProvider;
+    }
+
+    @XmlElement(name = "tuzkaOcrEngine")
+    public String getTuzkaOcrEngine() {
+        return tuzkaOcrEngine;
+    }
+
+    public void setTuzkaOcrEngine(String tuzkaOcrEngine) {
+        this.tuzkaOcrEngine = tuzkaOcrEngine;
     }
 
     public BatchParams(List<String> pids) {

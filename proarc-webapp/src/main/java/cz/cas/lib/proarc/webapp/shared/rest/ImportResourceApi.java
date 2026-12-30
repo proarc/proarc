@@ -78,6 +78,8 @@ public final class ImportResourceApi {
     public static final String IMPORT_BATCH_PRIORITY = "priority";
     public static final String IMPORT_BATCH_USE_NEW_METADATA = "useNewMetadata";
     public static final String IMPORT_BATCH_USE_ORIGINAL_METADATA = "useOriginalMetadata";
+    public static final String OCR_PROVIDER = "ocrProvider";
+    public static final String IMPORT_BARCH_TUZKA_OCR_ENGINE = "tuzkaOcrEngine";
     public static final String IMPORT_BATCH_PERO_OCR_ENGINE = "peroOcrEngine";
     public static final String IMPORT_BATCH_METAKAT_ENGINE = "metakatEngine";
     public static final String IMPORT_BATCH_PIDS = "pids";

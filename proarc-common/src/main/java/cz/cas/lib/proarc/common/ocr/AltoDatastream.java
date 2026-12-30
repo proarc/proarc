@@ -90,6 +90,13 @@ public final class AltoDatastream {
         //getSchema().newValidator().validate(new StreamSource(alto.toASCIIString()));
     }
 
+    /** Validate a service result against the supported schemas before publishing its files. */
+    public static void validateAlto(URI alto) throws IOException, SAXException {
+        if (!validSchema(getSchemasList(), alto)) {
+            throw new SAXException("Invalid or unsupported ALTO XML: " + alto);
+        }
+    }
+
     private static boolean validSchema(List<Schema> schemas, URI alto) throws IOException, SAXException {
         for (Schema schema : schemas) {
             try {

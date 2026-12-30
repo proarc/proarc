@@ -1,6 +1,7 @@
 package cz.cas.lib.proarc.common.externalApp.peroOcr;
 
 import cz.cas.lib.proarc.common.object.ValueMap;
+import cz.cas.lib.proarc.common.ocr.OcrProcessor;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
@@ -36,7 +37,7 @@ import org.json.JSONObject;
  *
  * @author alberto and LukasSykora
  */
-public class PeroOcrProcessor {
+public class PeroOcrProcessor implements OcrProcessor {
 
     public static final Logger LOGGER = Logger.getLogger(PeroOcrProcessor.class.getName());
 

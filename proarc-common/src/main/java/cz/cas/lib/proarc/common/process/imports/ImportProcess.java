@@ -21,6 +21,7 @@ import cz.cas.lib.proarc.common.config.ConfigurationProfile;
 import cz.cas.lib.proarc.common.config.Profiles;
 import cz.cas.lib.proarc.common.dao.Batch;
 import cz.cas.lib.proarc.common.dao.BatchParams;
+import cz.cas.lib.proarc.common.ocr.OcrProcessorFactory;
 import cz.cas.lib.proarc.common.process.BatchManager;
 import cz.cas.lib.proarc.common.process.WorkWindow;
 import cz.cas.lib.proarc.common.process.export.mets.JhoveContext;
@@ -103,9 +104,23 @@ public final class ImportProcess implements Runnable {
             boolean useNewMetadata, boolean useOriginalMetadata, Integer peroOcrEngine, String metakatEngine, Boolean isNightOnly, List<String> pids, ImportProfile profile, AppConfiguration config
     ) throws IOException {
 
+        return prepare(importFolder, description, user, batchManager, device, software, generateIndices,
+                generatePageNumber, generatePageType, priority, useNewMetadata, useOriginalMetadata,
+                peroOcrEngine, metakatEngine, isNightOnly, pids, profile, config, null, null);
+    }
+
+    public static ImportProcess prepare(
+            File importFolder, String description, UserProfile user, BatchManager batchManager,
+            String device, String software, boolean generateIndices, boolean generatePageNumber,
+            boolean generatePageType, String priority, boolean useNewMetadata, boolean useOriginalMetadata,
+            Integer peroOcrEngine, String metakatEngine, Boolean isNightOnly, List<String> pids,
+            ImportProfile profile, AppConfiguration config, String ocrProvider, String tuzkaOcrDomain
+    ) throws IOException {
         ImportOptions options = new ImportOptions(importFolder, device, software,
                 generateIndices, generatePageNumber, generatePageType, user, profile, priority,
                 useNewMetadata, useOriginalMetadata);
+        options.ocrSelection = new BatchParams();
+        OcrProcessorFactory.configure(options.ocrSelection, profile, ocrProvider, tuzkaOcrDomain);
         ImportProcess process = new ImportProcess(options, batchManager, config);
         process.prepare(description, user, peroOcrEngine, metakatEngine, isNightOnly, pids);
         return process;
@@ -405,6 +420,11 @@ public final class ImportProcess implements Runnable {
     }
 
     public static final class ImportOptions {
+        private BatchParams ocrSelection;
+
+        public BatchParams getOcrSelection() {
+            return ocrSelection;
+        }
 
         /**
          * Folder with origin scan.
