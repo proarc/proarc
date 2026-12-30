@@ -88,7 +88,7 @@ public class NdkMonographTitleMapper extends RdaNdkMapper {
         addName(mods.getName(), dc.getCreators());
         addNameIdentifier(mods.getName(), dc.getCreators());
 
-        addElementType(dc.getTypes(), getDcType());
+        addElementType(dc.getTypes(), MultipartResourceType.from(mods).titleDcType(getDcType()));
         addLanguage(mods.getLanguage(), dc);
         addOriginInfo(mods.getOriginInfo(), dc);
         for (PhysicalDescriptionDefinition physicalDesc : mods.getPhysicalDescription()) {

@@ -1116,10 +1116,13 @@ public class DigitalObjectResource extends DigitalObjectResourceV1 {
     @Produces({MediaType.APPLICATION_JSON})
     public ProArcResponse<InternalExternalProcessResult> generateAlto(
             @FormParam(DigitalObjectResourceApi.DIGITALOBJECT_PID) String pid,
-            @FormParam(DigitalObjectResourceApi.BATCH_NIGHT_ONLY) @DefaultValue("false") Boolean isNightOnly
+            @FormParam(DigitalObjectResourceApi.BATCH_NIGHT_ONLY) @DefaultValue("false") Boolean isNightOnly,
+            @FormParam(ImportResourceApi.OCR_PROVIDER) String ocrProvider,
+            @FormParam(ImportResourceApi.IMPORT_BARCH_TUZKA_OCR_ENGINE) String tuzkaOcrEngine,
+            @FormParam(ImportResourceApi.IMPORT_BATCH_PERO_OCR_ENGINE) Integer peroOcrEngine
     ) {
         try {
-            return super.generateAlto(pid, isNightOnly);
+            return super.generateAlto(pid, isNightOnly, ocrProvider, tuzkaOcrEngine, peroOcrEngine);
         } catch (Throwable t) {
             LOG.log(Level.SEVERE, t.getMessage(), t);
             return ProArcResponse.asError(t);

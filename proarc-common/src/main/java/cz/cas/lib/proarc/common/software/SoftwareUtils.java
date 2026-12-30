@@ -47,8 +47,15 @@ public class SoftwareUtils {
 
 
     public static String createDefaultDescription(String model, String type) throws SoftwareException {
+        return createDefaultDescription(model, type, "ProArc");
+    }
+
+    public static String createDefaultDescription(String model, String type, String label) throws SoftwareException {
         if (SoftwareRepository.METAMODEL_AGENT_ID.equals(model)) {
-            return DEFAULT_AGENT;
+            String name = org.apache.commons.lang.StringEscapeUtils.escapeXml(label == null || label.isBlank() ? "ProArc" : label);
+            return DEFAULT_AGENT.replace("<premis:agentIdentifierValue>ProArc</premis:agentIdentifierValue>",
+                    "<premis:agentIdentifierValue>" + name + "</premis:agentIdentifierValue>")
+                    .replace("<premis:agentName>ProArc</premis:agentName>", "<premis:agentName>" + name + "</premis:agentName>");
         } else if (SoftwareRepository.METAMODEL_EVENT_ID.equals(model)) {
             if (TYPE_EVENT_CREATION.equals(type)) {
                 return DEFAULT_EVENT_CREATION;
@@ -58,12 +65,38 @@ public class SoftwareUtils {
                 return DEFAULT_EVENT_DELETION;
             } else if (TYPE_EVENT_DIGITALIZATION.equals(type)) {
                 return DEFAULT_EVENT_DIGITALIZATION;
+            } else if ("eventPostprocessing".equals(type)) {
+                return DEFAULT_EVENT_DIGITALIZATION.replace("digitization_001", "POSTPROCESSING_creation_001")
+                        .replace("<premis:eventType>capture</premis:eventType>", "<premis:eventType>derivation</premis:eventType>")
+                        .replace("capture/digitization", "derivation/POSTPROCESSING_creation")
+                        .replace("</premis:linkingObjectIdentifier></premis:event>",
+                                "<premis:linkingObjectRole>outcome</premis:linkingObjectRole></premis:linkingObjectIdentifier>"
+                                + "<premis:linkingObjectIdentifier><premis:linkingObjectIdentifierType>ProArc_URI</premis:linkingObjectIdentifierType>"
+                                + "<premis:linkingObjectIdentifierValue>${{uuid}}/SOURCE</premis:linkingObjectIdentifierValue>"
+                                + "<premis:linkingObjectRole>source</premis:linkingObjectRole></premis:linkingObjectIdentifier></premis:event>");
             } else {
                 throw new SoftwareException("Unknown type (\"" + type + "\") for creating default premis for " + model);
             }
         } else if (SoftwareRepository.METAMODEL_OBJECT_ID.equals(model)) {
             if (TYPE_OBJECT_DELETION_TIF.equals(type)) {
                 return DEFAULT_OBJECT_DELETION_TIF;
+            } else if ("objectPreservationTif".equals(type)) {
+                return DEFAULT_OBJECT_DELETION_TIF.replace(
+                        "<premis:preservationLevelValue>deleted</premis:preservationLevelValue>",
+                        "<premis:preservationLevelValue>preservation</premis:preservationLevelValue>");
+            } else if ("objectPreservationSource".equals(type)) {
+                return DEFAULT_OBJECT_DELETION_TIF.replace("/RAW", "/SOURCE")
+                        .replace("${{sizeTif}}", "${{sizeSource}}")
+                        .replace("${{filenameTif}}", "${{filenameSource}}")
+                        .replace("<premis:preservationLevelValue>deleted</premis:preservationLevelValue>",
+                                "<premis:preservationLevelValue>preservation</premis:preservationLevelValue>");
+            } else if ("objectPostprocessingTif".equals(type)) {
+                return createDefaultDescription(model, "objectPreservationTif")
+                        .replace("</premis:object>", "<premis:relationship><premis:relationshipType>derivation</premis:relationshipType>"
+                                + "<premis:relationshipSubType>created from</premis:relationshipSubType>"
+                                + "<premis:relatedObjectIdentification><premis:relatedObjectIdentifierType>ProArc_URI</premis:relatedObjectIdentifierType>"
+                                + "<premis:relatedObjectIdentifierValue>${{uuid}}/SOURCE</premis:relatedObjectIdentifierValue>"
+                                + "</premis:relatedObjectIdentification></premis:relationship></premis:object>");
             } else if (TYPE_OBJECT_PRESERVATION_ALTO.equals(type)) {
                 return DEFAULT_OBJECT_PRESERVATION_ALTO;
             } else if (TYPE_OBJECT_PRESERVATION_ARCHIVAL.equals(type)) {

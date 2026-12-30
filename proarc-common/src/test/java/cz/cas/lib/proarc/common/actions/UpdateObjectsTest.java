@@ -182,7 +182,7 @@ public class UpdateObjectsTest {
     }
 
     @Test
-    public void replacesPublishersWithinEachOriginAndPreservesAttributes() throws Exception {
+    public void replacesPublishersOnlyWithinPublicationAndPreservesAttributes() throws Exception {
         ModsDefinition mods = repeatedBlocks();
         OriginInfoDefinition firstOrigin = mods.getOriginInfo().get(0);
         OriginInfoDefinition secondOrigin = mods.getOriginInfo().get(1);
@@ -192,6 +192,9 @@ public class UpdateObjectsTest {
         NameDefinition secondAgent = secondOrigin.getAgent().get(0);
         firstAgent.setAuthority("first authority");
         secondAgent.setAuthority("second authority");
+        ModsDefinition untouched = new ModsDefinition();
+        untouched.getOriginInfo().add(secondOrigin);
+        String originalSecondOrigin = ModsUtils.toXml(untouched, false);
 
         apply(mods, "agentValue", "New publisher");
 
@@ -199,17 +202,15 @@ public class UpdateObjectsTest {
         assertEquals(firstOrigin, mods.getOriginInfo().get(0));
         assertEquals(secondOrigin, mods.getOriginInfo().get(1));
         assertEquals(1, firstOrigin.getAgent().size());
-        assertEquals(1, secondOrigin.getAgent().size());
+        assertEquals(2, secondOrigin.getAgent().size());
         assertEquals(firstAgent, firstOrigin.getAgent().get(0));
         assertEquals(secondAgent, secondOrigin.getAgent().get(0));
         assertEquals("first authority", firstAgent.getAuthority());
         assertEquals("second authority", secondAgent.getAuthority());
         assertEquals("publisher", firstAgent.getRole().get(0).getRoleTerm().get(0).getValue());
-        assertEquals("producer", secondAgent.getRole().get(0).getRoleTerm().get(0).getValue());
         assertEquals(1, firstAgent.getNamePart().size());
-        assertEquals(1, secondAgent.getNamePart().size());
         assertEquals("New publisher", firstAgent.getNamePart().get(0).getValue());
-        assertEquals("New publisher", secondAgent.getNamePart().get(0).getValue());
+        assertEquals(originalSecondOrigin, ModsUtils.toXml(untouched, false));
     }
 
     @ParameterizedTest
@@ -295,5 +296,94 @@ public class UpdateObjectsTest {
         String original = ModsUtils.toXml(mods, false);
         apply(mods);
         assertEquals(original, ModsUtils.toXml(mods, false));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"titleValue", "subTitleValue", "partNameValue", "partNumberValue"})
+    public void updatesOnlyUntypedTitles(String field) throws Exception {
+        ModsDefinition mods = repeatedBlocks();
+        mods.getTitleInfo().get(1).setType("alternative");
+        ModsDefinition untouched = new ModsDefinition();
+        untouched.getTitleInfo().add(mods.getTitleInfo().get(1));
+        String original = ModsUtils.toXml(untouched, false);
+
+        Object value = "partNumberValue".equals(field) ? 10 : "New value";
+        apply(mods, field, value);
+
+        assertEquals(String.valueOf(value), selectedValues(mods, field).get(0).getValue());
+        assertEquals(original, ModsUtils.toXml(untouched, false));
+    }
+
+    @Test
+    public void insertsMissingMainTitleBeforeAlternativeTitle() throws Exception {
+        ModsDefinition mods = repeatedBlocks();
+        mods.getTitleInfo().remove(1);
+        TitleInfoDefinition alternative = mods.getTitleInfo().get(0);
+        alternative.setType("alternative");
+
+        apply(mods, "titleValue", "New title");
+
+        assertEquals(2, mods.getTitleInfo().size());
+        assertEquals(null, mods.getTitleInfo().get(0).getType());
+        assertEquals("New title", mods.getTitleInfo().get(0).getTitle().get(0).getValue());
+        assertEquals(alternative, mods.getTitleInfo().get(1));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"agentValue", "placeValue", "dateIssuedValue"})
+    public void preservesNonPublicationOrigins(String field) throws Exception {
+        ModsDefinition mods = repeatedBlocks();
+        mods.getOriginInfo().get(1).setEventType("manufacture");
+        OriginInfoDefinition distribution = new OriginInfoDefinition();
+        distribution.setEventType("distribution");
+        mods.getOriginInfo().add(distribution);
+        ModsDefinition untouched = new ModsDefinition();
+        untouched.getOriginInfo().addAll(mods.getOriginInfo().subList(1, 3));
+        String original = ModsUtils.toXml(untouched, false);
+
+        apply(mods, field, "dateIssuedValue".equals(field) ? "2026" : "New value");
+
+        assertEquals(original, ModsUtils.toXml(untouched, false));
+        assertEquals(3, mods.getOriginInfo().size());
+        assertEquals("dateIssuedValue".equals(field) ? "2026" : "New value",
+                selectedValues(mods, field).get(0).getValue());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"aacr", "rda"})
+    public void insertsMissingPublicationFirstAccordingToDescriptionStandard(String standard) throws Exception {
+        ModsDefinition mods = ModsUtils.unmarshalModsType(new StreamSource(new StringReader(
+                "<mods xmlns=\"http://www.loc.gov/mods/v3\">"
+                + "<originInfo eventType=\"manufacture\"><agent><namePart>Printer</namePart></agent></originInfo>"
+                + "<recordInfo><descriptionStandard>" + standard + "</descriptionStandard></recordInfo></mods>")));
+        OriginInfoDefinition manufacture = mods.getOriginInfo().get(0);
+
+        apply(mods, "agentValue", "Publisher");
+
+        assertEquals(2, mods.getOriginInfo().size());
+        assertEquals("rda".equals(standard) ? "publication" : null, mods.getOriginInfo().get(0).getEventType());
+        assertEquals("Publisher", mods.getOriginInfo().get(0).getAgent().get(0).getNamePart().get(0).getValue());
+        assertEquals(manufacture, mods.getOriginInfo().get(1));
+        assertEquals("Printer", manufacture.getAgent().get(0).getNamePart().get(0).getValue());
+    }
+
+    @Test
+    public void replacesAllLocationsWhenBothSiglaAndSignatureAreProvided() throws Exception {
+        ModsDefinition mods = repeatedBlocks();
+        Field sigla = UpdateObjects.class.getDeclaredField("siglaValue");
+        sigla.setAccessible(true);
+        sigla.set(updateObjects, "ABA007");
+
+        apply(mods, "signaturaValue", "Test");
+        MapperUtils.fillLocation(mods);
+        mods = ModsUtils.unmarshalModsType(new StreamSource(new StringReader(ModsUtils.toXml(mods, false))));
+
+        assertEquals(1, mods.getLocation().size());
+        LocationDefinition location = mods.getLocation().get(0);
+        assertEquals(1, location.getPhysicalLocation().size());
+        assertEquals("ABA007", location.getPhysicalLocation().get(0).getValue());
+        assertEquals("siglaADR", location.getPhysicalLocation().get(0).getAuthority());
+        assertEquals(1, location.getShelfLocator().size());
+        assertEquals("Test", location.getShelfLocator().get(0).getValue());
     }
 }

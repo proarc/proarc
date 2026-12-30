@@ -62,6 +62,7 @@ import cz.cas.lib.proarc.common.object.ndk.NdkMetadataHandler;
 import cz.cas.lib.proarc.common.object.ndk.NdkPlugin;
 import cz.cas.lib.proarc.common.object.oldprint.OldPrintPlugin;
 import cz.cas.lib.proarc.common.object.technicalMetadata.TechnicalMetadataMapper;
+import cz.cas.lib.proarc.common.ocr.OcrProcessorFactory;
 import cz.cas.lib.proarc.common.process.BatchManager;
 import cz.cas.lib.proarc.common.process.BatchManager.BatchItemObject;
 import cz.cas.lib.proarc.common.process.InternalExternalDispatcher;
@@ -2262,13 +2263,19 @@ public class DigitalObjectResourceV1 {
     @Produces({MediaType.APPLICATION_JSON})
     public ProArcResponse<InternalExternalProcessResult> generateAlto(
             @FormParam(DigitalObjectResourceApi.DIGITALOBJECT_PID) String pid,
-            @FormParam(DigitalObjectResourceApi.BATCH_NIGHT_ONLY) @DefaultValue("false") Boolean isNightOnly
+            @FormParam(DigitalObjectResourceApi.BATCH_NIGHT_ONLY) @DefaultValue("false") Boolean isNightOnly,
+            @FormParam(ImportResourceApi.OCR_PROVIDER) String ocrProvider,
+            @FormParam(ImportResourceApi.IMPORT_BARCH_TUZKA_OCR_ENGINE) String tuzkaOcrEngine,
+            @FormParam(ImportResourceApi.IMPORT_BATCH_PERO_OCR_ENGINE) Integer peroOcrEngine
     ) throws IOException {
         if (pid == null || pid.isEmpty()) {
             throw RestException.plainText(Status.BAD_REQUEST, "Missing " + DigitalObjectResourceApi.ATM_ITEM_PID);
         }
         BatchParams params = new BatchParams(Collections.singletonList(pid));
-        Batch batch = BatchUtils.addNewExternalBatch(this.batchManager, pid, user, Batch.EXTERNAL_PERO, isNightOnly, params);
+        OcrProcessorFactory.configure(params, appConfig.getImportConfiguration(), ocrProvider, tuzkaOcrEngine);
+        params.setPeroOcrEngine(peroOcrEngine);
+        String ocrProfile = "tuzka".equals(params.getOcrProvider()) ? Batch.EXTERNAL_TUZKA : Batch.EXTERNAL_PERO;
+        Batch batch = BatchUtils.addNewExternalBatch(this.batchManager, pid, user, ocrProfile, isNightOnly, params);
 
         InternalExternalProcess process = InternalExternalProcess.prepare(appConfig, akubraConfiguration, batch, batchManager, user, session.asFedoraLog(), session.getLocale(httpHeaders));
         InternalExternalDispatcher.getDefault().addInternalExternalProcess(process);

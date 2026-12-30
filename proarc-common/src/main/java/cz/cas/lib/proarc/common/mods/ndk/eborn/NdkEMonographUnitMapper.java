@@ -16,7 +16,6 @@
 
 package cz.cas.lib.proarc.common.mods.ndk.eborn;
 
-import cz.cas.lib.proarc.common.mods.ndk.MapperUtils;
 import cz.cas.lib.proarc.common.mods.ndk.NdkMonographUnitMapper;
 import cz.cas.lib.proarc.common.process.export.mets.Const;
 import cz.cas.lib.proarc.mods.DigitalOriginDefinition;
@@ -40,11 +39,8 @@ public class NdkEMonographUnitMapper extends NdkMonographUnitMapper {
     }
 
     @Override
-    protected void addGenre(ModsDefinition mods) {
-        //  mods/genre="electronic_volume"
-        MapperUtils.removeGenre(mods, Const.GENRE_EVOLUME_WRONG_SYNTAX);
-        MapperUtils.removeGenre(mods, Const.GENRE_VOLUME);
-        MapperUtils.addGenre(mods, Const.GENRE_EVOLUME);
+    protected String getTextGenre() {
+        return Const.GENRE_EVOLUME;
     }
 
     @Override

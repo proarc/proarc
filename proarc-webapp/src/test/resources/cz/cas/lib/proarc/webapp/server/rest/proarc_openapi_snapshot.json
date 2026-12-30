@@ -1868,6 +1868,18 @@
                   "nightOnly": {
                     "type": "boolean",
                     "default": false
+                  },
+                  "ocrProvider": {
+                    "type": "string",
+                    "enum": [
+                      "pero",
+                      "tuzka"
+                    ],
+                    "description": "OCR provider. Defaults to the configured processor type (pero when omitted). Persisted in batch parameters; old batches without this field use PERO."
+                  },
+                  "tuzkaOcrEngine": {
+                    "type": "string",
+                    "description": "Tuzka OCR domain ID from GET /valuemap/tuzka. Used with ocrProvider=tuzka; defaults to processor.tuzka.domain or default."
                   }
                 }
               }
@@ -1899,7 +1911,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Supports PERO and Tuzka OCR. Tuzka uses the native /api/v1 API and generates ALTO and UTF-8 text from one OCR pass. The effective provider and Tuzka domain are saved when scheduling. Tuzka external batches use externalProfile.tuzka."
       },
       "put": {
         "tags": [
@@ -2236,6 +2249,18 @@
                   "nightOnly": {
                     "type": "boolean",
                     "default": false
+                  },
+                  "ocrProvider": {
+                    "type": "string",
+                    "enum": [
+                      "pero",
+                      "tuzka"
+                    ],
+                    "description": "OCR provider. Defaults to the configured processor type (pero when omitted). Persisted in batch parameters; old batches without this field use PERO."
+                  },
+                  "tuzkaOcrEngine": {
+                    "type": "string",
+                    "description": "Tuzka OCR domain ID from GET /valuemap/tuzka. Used with ocrProvider=tuzka; defaults to processor.tuzka.domain or default."
                   }
                 }
               }
@@ -2267,7 +2292,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Supports PERO and Tuzka OCR. Tuzka uses the native /api/v1 API and generates ALTO and UTF-8 text from one OCR pass. The effective provider and Tuzka domain are saved when scheduling. Tuzka external batches use externalProfile.tuzka."
       }
     },
     "/import/batchStopped": {
@@ -2394,6 +2420,18 @@
                   "folderPath": {
                     "type": "string",
                     "default": ""
+                  },
+                  "ocrProvider": {
+                    "type": "string",
+                    "enum": [
+                      "pero",
+                      "tuzka"
+                    ],
+                    "description": "OCR provider. Defaults to the configured processor type (pero when omitted). Persisted in batch parameters; old batches without this field use PERO."
+                  },
+                  "tuzkaOcrEngine": {
+                    "type": "string",
+                    "description": "Tuzka OCR domain ID from GET /valuemap/tuzka. Used with ocrProvider=tuzka; defaults to processor.tuzka.domain or default."
                   }
                 }
               }
@@ -2425,7 +2463,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Supports PERO and Tuzka OCR. Tuzka uses the native /api/v1 API and generates ALTO and UTF-8 text from one OCR pass. The effective provider and Tuzka domain are saved when scheduling. Tuzka external batches use externalProfile.tuzka."
       }
     },
     "/import/generateAlto": {
@@ -2447,6 +2486,23 @@
                   "nightOnly": {
                     "type": "boolean",
                     "default": false
+                  },
+                  "ocrProvider": {
+                    "type": "string",
+                    "enum": [
+                      "pero",
+                      "tuzka"
+                    ],
+                    "description": "OCR provider. Defaults to the configured processor type (pero when omitted). Persisted in batch parameters; old batches without this field use PERO."
+                  },
+                  "tuzkaOcrEngine": {
+                    "type": "string",
+                    "description": "Tuzka OCR domain ID from GET /valuemap/tuzka. Used with ocrProvider=tuzka; defaults to processor.tuzka.domain or default."
+                  },
+                  "peroOcrEngine": {
+                    "type": "integer",
+                    "format": "int32",
+                    "description": "PERO engine ID, used only with provider pero."
                   }
                 }
               }
@@ -2473,7 +2529,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Supports PERO and Tuzka OCR. Tuzka uses the native /api/v1 API and generates ALTO and UTF-8 text from one OCR pass. The effective provider and Tuzka domain are saved when scheduling. Tuzka external batches use externalProfile.tuzka."
       }
     },
     "/import/processingBatches": {
@@ -3738,6 +3795,23 @@
                   "nightOnly": {
                     "type": "boolean",
                     "default": false
+                  },
+                  "ocrProvider": {
+                    "type": "string",
+                    "enum": [
+                      "pero",
+                      "tuzka"
+                    ],
+                    "description": "OCR provider. Defaults to the configured processor type (pero when omitted). Persisted in batch parameters; old batches without this field use PERO."
+                  },
+                  "tuzkaOcrEngine": {
+                    "type": "string",
+                    "description": "Tuzka OCR domain ID from GET /valuemap/tuzka. Used with ocrProvider=tuzka; defaults to processor.tuzka.domain or default."
+                  },
+                  "peroOcrEngine": {
+                    "type": "integer",
+                    "format": "int32",
+                    "description": "PERO engine ID, used only with provider pero."
                   }
                 }
               }
@@ -3764,7 +3838,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Supports PERO and Tuzka OCR. Tuzka uses the native /api/v1 API and generates ALTO and UTF-8 text from one OCR pass. The effective provider and Tuzka domain are saved when scheduling. Tuzka external batches use externalProfile.tuzka."
       }
     },
     "/object/generateJp2": {
@@ -10029,12 +10104,62 @@
         }
       }
     },
+    "/valuemap/ocr": {
+      "get": {
+        "tags": [
+          "Valuemap"
+        ],
+        "operationId": "getOcrDefaults",
+        "responses": {
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccessForbidden"
+          },
+          "503": {
+            "$ref": "#/components/responses/AuthenticationUnavailable"
+          },
+          "default": {
+            "description": "default response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/response"
+                }
+              }
+            }
+          }
+        },
+        "description": "Returns an ocr.defaults ValueMap with one object containing ocrProvider (pero or tuzka) and, for Tuzka, tuzkaOcrDomain. Resolves the optional import profile. Does not contact an OCR service and never returns keys or server URLs.",
+        "parameters": [
+          {
+            "name": "profile",
+            "in": "query",
+            "description": "Optional registered import profile ID. Omit for application defaults.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
     "/valuemap/pero": {
       "get": {
         "tags": [
           "Valuemap"
         ],
         "operationId": "getPeroOcrEngines",
+        "parameters": [
+          {
+            "name": "profile",
+            "in": "query",
+            "description": "Optional registered import profile ID. Omit for application defaults.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "401": {
             "$ref": "#/components/responses/AuthenticationRequired"
@@ -10056,6 +10181,46 @@
             }
           }
         }
+      }
+    },
+    "/valuemap/tuzka": {
+      "get": {
+        "tags": [
+          "Valuemap"
+        ],
+        "operationId": "getTuzkaOcrDomains",
+        "parameters": [
+          {
+            "name": "profile",
+            "in": "query",
+            "description": "Optional registered import profile ID. Omit for application defaults.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccessForbidden"
+          },
+          "503": {
+            "$ref": "#/components/responses/AuthenticationUnavailable"
+          },
+          "default": {
+            "description": "default response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/response"
+                }
+              }
+            }
+          }
+        },
+        "description": "Lists selectable Tuzka OCR domain IDs from the configured server using GET /api/v1/models. The response data contains a ValueMap with mapId tuzkaOcr.engines and values [{id, label}], including custom domains."
       }
     },
     "/valuemap/metakat": {

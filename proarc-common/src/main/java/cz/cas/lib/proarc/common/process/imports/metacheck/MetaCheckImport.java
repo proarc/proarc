@@ -6,7 +6,6 @@ import cz.cas.lib.proarc.common.dao.BatchItem;
 import cz.cas.lib.proarc.common.dao.BatchParams;
 import cz.cas.lib.proarc.common.externalApp.metacheck.MetaCheckBatch;
 import cz.cas.lib.proarc.common.externalApp.metacheck.MetaCheckClient;
-import cz.cas.lib.proarc.common.externalApp.peroOcr.PeroOcrProcessor;
 import cz.cas.lib.proarc.common.image.ImageMimeType;
 import cz.cas.lib.proarc.common.object.DescriptionMetadata;
 import cz.cas.lib.proarc.common.object.DigitalObjectHandler;
@@ -282,54 +281,6 @@ public class MetaCheckImport implements ImportHandler {
             throw new IllegalStateException("Not a JPEG content: " + thumbnailJpg);
         }
         return thumbnailJpg;
-    }
-
-    private File[] generateOcrAndAlto(File tiff, File fullJpg, ImportProcess.ImportOptions importConfig) throws IOException {
-        ImportProfile profile = importConfig.getConfig();
-        File[] ocrAltoFiles = getOcrAltoFiles(tiff, profile);
-        if (ocrAltoFiles[0].exists() && ocrAltoFiles[1].exists()) {
-            LOG.log(Level.FINE, "Skipping OCR/ALTO generation, files exist for: {0}", tiff);
-            return ocrAltoFiles;
-        }
-
-        Integer peroOcrEngine = getPeroOcrEngine(importConfig);
-        PeroOcrProcessor ocrProcessor = new PeroOcrProcessor(profile.getOcrGenProcessor(), peroOcrEngine);
-        try {
-            boolean processed = ocrProcessor.process(
-                    fullJpg.getAbsolutePath(),
-                    ocrAltoFiles[0].getAbsolutePath(),
-                    ocrAltoFiles[1].getAbsolutePath());
-            if (processed) {
-                LOG.info("OCR GENERATED SUCCESSFULLY for " + fullJpg.getAbsolutePath());
-            }
-        } catch (JSONException ex) {
-            LOG.log(Level.SEVERE, "Generating OCR for " + fullJpg.getName() + " failed.", ex);
-            throw new IOException(ex);
-        }
-        if (!ocrAltoFiles[0].exists() || !ocrAltoFiles[1].exists()) {
-            throw new IOException("Generating OCR/ALTO failed for " + fullJpg.getAbsolutePath());
-        }
-        return ocrAltoFiles;
-    }
-
-    private File[] getOcrAltoFiles(File tiff, ImportProfile profile) {
-        String tiffPath = tiff.getAbsolutePath();
-        String basePath = tiffPath.substring(0, tiffPath.lastIndexOf('.'));
-        File ocr = new File(basePath + profile.getPlainOcrFileSuffix());
-        File alto = new File(basePath + profile.getAltoFileSuffix());
-        return new File[]{ocr, alto};
-    }
-
-    private Integer getPeroOcrEngine(ImportProcess.ImportOptions importConfig) {
-        try {
-            Integer peroOcrEngine = importConfig.getBatch().getParamsAsObject().getPeroOcrEngine();
-            if (peroOcrEngine == null || peroOcrEngine < 0) {
-                return 1;
-            }
-            return peroOcrEngine;
-        } catch (NullPointerException ex) {
-            return 1;
-        }
     }
 
     void createPackageInfo(ImportProcess.ImportOptions importConfig, AppConfiguration config) throws Exception {

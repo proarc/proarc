@@ -31,6 +31,7 @@ import cz.cas.lib.proarc.common.object.model.MetaModelRepository;
 import cz.cas.lib.proarc.common.object.ndk.NdkEbornPlugin;
 import cz.cas.lib.proarc.common.object.oldprint.OldPrintPlugin;
 import cz.cas.lib.proarc.common.process.export.ExportUtils;
+import cz.cas.lib.proarc.common.process.export.ExportPermissions;
 import cz.cas.lib.proarc.common.process.export.mets.structure.IMetsElement;
 import cz.cas.lib.proarc.common.storage.FoxmlUtils;
 import cz.cas.lib.proarc.common.storage.ProArcObject;
@@ -69,20 +70,17 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
-import java.nio.file.attribute.PosixFilePermission;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
-import java.util.EnumSet;
 import java.util.GregorianCalendar;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Properties;
-import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Matcher;
@@ -1151,6 +1149,11 @@ public class MetsUtils {
     }
 
     public static String renameFolder(File exportFolder, File targetFolder, File archiveTargetFolder) {
+        return renameFolder(exportFolder, targetFolder, archiveTargetFolder, ExportPermissions.DEFAULT);
+    }
+
+    public static String renameFolder(File exportFolder, File targetFolder, File archiveTargetFolder,
+            ExportPermissions permissions) {
         if (archiveTargetFolder != null) {
             for (File file : targetFolder.listFiles()) {
                 if (file.isFile()) {
@@ -1212,7 +1215,7 @@ public class MetsUtils {
             }
             Path path = Paths.get(targetFolder.toURI());
             Files.move(path, path.resolveSibling("error_" + targetFolder.getName()), StandardCopyOption.REPLACE_EXISTING);
-            setPermission(file);
+            setPermission(file, permissions);
             return file.getAbsolutePath();
         } catch (IOException e) {
             LOG.log(Level.SEVERE, "Cannot move " + targetFolder.getName() + "error_" + targetFolder.getName());
@@ -1220,46 +1223,12 @@ public class MetsUtils {
         }
     }
 
-    private static final Set<PosixFilePermission> DIR_755 =
-            EnumSet.of(
-                    PosixFilePermission.OWNER_READ,
-                    PosixFilePermission.OWNER_WRITE,
-                    PosixFilePermission.OWNER_EXECUTE,
-                    PosixFilePermission.GROUP_READ,
-                    PosixFilePermission.GROUP_EXECUTE,
-                    PosixFilePermission.OTHERS_READ,
-                    PosixFilePermission.OTHERS_EXECUTE
-            );
-
-    private static final Set<PosixFilePermission> FILE_644 =
-            EnumSet.of(
-                    PosixFilePermission.OWNER_READ,
-                    PosixFilePermission.OWNER_WRITE,
-                    PosixFilePermission.GROUP_READ,
-                    PosixFilePermission.OTHERS_READ
-            );
-
     public static void setPermission(File targetFile) throws IOException {
-        if (!targetFile.exists()) {
-            return;
-        }
+        setPermission(targetFile, ExportPermissions.DEFAULT);
+    }
 
-        boolean isWindows = System.getProperty("os.name").toLowerCase().contains("win");
-
-        Files.walk(targetFile.toPath())
-                .forEach(path -> {
-                    try {
-                        if (!isWindows) {
-                            if (Files.isDirectory(path)) {
-                                Files.setPosixFilePermissions(path, DIR_755);
-                            } else {
-                                Files.setPosixFilePermissions(path, FILE_644);
-                            }
-                        }
-                    } catch (IOException e) {
-                        throw new RuntimeException(e);
-                    }
-                });
+    public static void setPermission(File targetFile, ExportPermissions permissions) throws IOException {
+        permissions.apply(targetFile);
     }
 
     public static void marshal(Result target, Mets mets, boolean indent) {

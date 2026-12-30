@@ -171,8 +171,11 @@ public class NdkMonographUnitMapper extends RdaNdkMapper {
     }
 
     protected void addGenre(ModsDefinition mods) {
-        //  mods/genre="volume"
-        MapperUtils.addGenre(mods, Const.GENRE_VOLUME);
+        MultipartResourceType.from(mods).updateUnitGenre(mods, getTextGenre());
+    }
+
+    protected String getTextGenre() {
+        return Const.GENRE_VOLUME;
     }
 
     @Override
@@ -191,7 +194,7 @@ public class NdkMonographUnitMapper extends RdaNdkMapper {
         addName(mods.getName(), dc.getCreators());
         addNameIdentifier(mods.getName(), dc.getCreators());
 
-        addElementType(dc.getTypes(), getDcType());
+        addElementType(dc.getTypes(), MultipartResourceType.from(mods).unitDcType(getDcType()));
 
         addOriginInfo(mods.getOriginInfo(), dc);
         addLanguage(mods.getLanguage(), dc);

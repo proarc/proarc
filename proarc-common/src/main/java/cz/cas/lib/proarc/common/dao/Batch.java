@@ -63,6 +63,7 @@ public class Batch {
     public static final String INTERNAL_BACKFILL_LOG_METADATA = "internalProfile.backfillLogMetadata";
 
     public static final String EXTERNAL_PERO = "externalProfile.pero";
+    public static final String EXTERNAL_TUZKA = "externalProfile.tuzka";
     public static final String EXTERNAL_BAGIT = "externalProfile.bagit";
     public static final String EXTERNAL_CESNET = "externalProfile.cesnet";
     public static final String EXTERNAL_CESNET_CHECK = "externalProfile.cesnetCheck";

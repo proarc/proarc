@@ -304,6 +304,13 @@ public final class ImportProfile {
         return config.subset(PROCESSOR + "." + processor);
     }
 
+    /** Uses the selected processor's settings, or a separately configured provider. */
+    public Configuration getOcrGenProcessor(String provider) {
+        Configuration selected = getOcrGenProcessor();
+        return provider.equals(selected.getString("type", "pero"))
+                ? selected : config.subset(PROCESSOR + "." + provider);
+    }
+
     public boolean getDeletePackageImport() {
         String value = config.getString(DELETE_PACKAGE_IMPORT);
         return "true".equals(value);
@@ -389,6 +396,11 @@ public final class ImportProfile {
 
     public List<Object> getRequiredDatastreamId() {
         return config.getList(REQUIRED_DATASTREAM);
+    }
+
+    public boolean isOcrGenerationEnabled() {
+        return ConfigurationProfile.GENERATE_ALTO_OCR.equals(profileId)
+                || getRequiredDatastreamId().contains(cz.cas.lib.proarc.common.storage.StringEditor.OCR_ALTO_GEN_ID);
     }
 
     public List<Object> getSkippedDatastreamId() {

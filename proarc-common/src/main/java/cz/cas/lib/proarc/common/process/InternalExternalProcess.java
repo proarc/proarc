@@ -22,8 +22,8 @@ import cz.cas.lib.proarc.common.dao.Batch;
 import cz.cas.lib.proarc.common.dao.BatchParams;
 import cz.cas.lib.proarc.common.dao.BatchUtils;
 import cz.cas.lib.proarc.common.process.export.ExportDispatcher;
+import cz.cas.lib.proarc.common.process.external.OcrProcess;
 import cz.cas.lib.proarc.common.process.external.PdfaProcess;
-import cz.cas.lib.proarc.common.process.external.PeroProcess;
 import cz.cas.lib.proarc.common.process.external.ThumbnailPdfProcess;
 import cz.cas.lib.proarc.common.process.external.bagit.BagitProcess;
 import cz.cas.lib.proarc.common.process.external.bagit.MissingSourceDirectoryException;
@@ -146,6 +146,7 @@ public final class InternalExternalProcess implements Runnable {
             switch (profileId) {
                 case Batch.EXTERNAL_BAGIT:
                 case Batch.EXTERNAL_CESNET:
+                case Batch.EXTERNAL_TUZKA:
                 case Batch.EXTERNAL_PERO:
                 case Batch.EXTERNAL_PDFA:
                 case Batch.EXTERNAL_THUMBNAIL:
@@ -176,9 +177,10 @@ public final class InternalExternalProcess implements Runnable {
                 case Batch.EXTERNAL_CESNET_CATALOG:
                     batch = BatchUtils.startWaitingExternalBatch(batchManager, batch);
                     return new CesnetCheckProcess(config, akubraConfiguration, batchManager, user).updateCatalog(batch);
+                case Batch.EXTERNAL_TUZKA:
                 case Batch.EXTERNAL_PERO:
                     batch = BatchUtils.startWaitingExternalBatch(batchManager, batch);
-                    return peroProcess(batch, params);
+                    return ocrProcess(batch, params);
                 case Batch.EXTERNAL_PDFA:
                     batch = BatchUtils.startWaitingExternalBatch(batchManager, batch);
                     return pdfaProcess(batch, params);
@@ -221,10 +223,14 @@ public final class InternalExternalProcess implements Runnable {
         }
     }
 
-    private Batch peroProcess(Batch batch, BatchParams params) {
+    private Batch ocrProcess(Batch batch, BatchParams params) {
         try {
-            PeroProcess peroProcess = new PeroProcess(config, akubraConfiguration);
-            PeroProcess.Result result = peroProcess.generateAlto(params.getPids(), options.getFolder(), params.getPeroOcrEngine());
+            OcrProcess ocrProcess = new OcrProcess(config, akubraConfiguration);
+            File folder = options.getFolder();
+            if (folder == null && params.getImportFolder() != null) {
+                folder = new File(params.getImportFolder());
+            }
+            OcrProcess.Result result = ocrProcess.generateAlto(params.getPids(), folder, params);
             if (result.getException() != null) {
                 batch = finishedExternalWithError(this.batchManager, batch, batch.getFolder(), result.getException());
                 throw result.getException();

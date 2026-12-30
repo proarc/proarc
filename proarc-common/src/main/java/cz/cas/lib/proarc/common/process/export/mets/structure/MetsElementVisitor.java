@@ -58,6 +58,7 @@ import cz.cas.lib.proarc.common.storage.DigitalObjectException;
 import cz.cas.lib.proarc.common.storage.FoxmlUtils;
 import cz.cas.lib.proarc.common.storage.MixEditor;
 import cz.cas.lib.proarc.common.storage.PremisEditor;
+import cz.cas.lib.proarc.common.storage.PremisMetadata;
 import cz.cas.lib.proarc.common.storage.ProArcObject;
 import cz.cas.lib.proarc.common.storage.Storage;
 import cz.cas.lib.proarc.common.storage.XmlStreamEditor;
@@ -1794,6 +1795,7 @@ public class MetsElementVisitor implements IMetsElementVisitor {
             }
 
             if (premisMets != null) {
+                premisMets = premisEditor.fillValues(MetsUtils.toXml(premisMets, true), metsElement, md5InfosMap);
                 addEditedPremisToAmdSec(amdSec, premisMets);
             } else {
                 if (premisEditor != null) {
@@ -1808,6 +1810,7 @@ public class MetsElementVisitor implements IMetsElementVisitor {
                 }
             }
 
+            PremisMetadata.linkFiles(amdSec, amdSecFileGrpMap);
             mapType.setDiv(divType);
 
             saveAmdSec(metsElement, amdSecMets, fileNames, mimeTypes);

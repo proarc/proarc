@@ -30,6 +30,7 @@ import cz.cas.lib.proarc.common.dao.BatchView;
 import cz.cas.lib.proarc.common.dao.BatchViewFilter;
 import cz.cas.lib.proarc.common.dao.DaoFactory;
 import cz.cas.lib.proarc.common.dao.Transaction;
+import cz.cas.lib.proarc.common.ocr.OcrProcessorFactory;
 import cz.cas.lib.proarc.common.process.imports.FileSet.FileEntry;
 import cz.cas.lib.proarc.common.process.imports.ImportFileScanner;
 import cz.cas.lib.proarc.common.process.imports.ImportFolderStatus;
@@ -351,13 +352,18 @@ public class BatchManager {
             if (params.isRestore() != null) {
                 sb.append("Obnova objektů: ").append(getBooleanAs(params.isRestore())).append("\n");
             }
-        } else if (profileId.startsWith("profile.")) {
-            if (params.getPeroOcrEngine() != null) {
-                sb.append("PeroOCR engine: ").append(params.getPeroOcrEngine()).append("\n");
-            }
-            if (params.getMetakatEngine() != null) {
-                sb.append("MetaKat engine: ").append(params.getMetakatEngine()).append("\n");
-            }
+        }
+        if (params.getMetakatEngine() != null) {
+            sb.append("MetaKat engine: ").append(params.getMetakatEngine()).append("\n");
+        }
+        if (params.getOcrProvider() != null) {
+            sb.append("OCR služba: ").append(params.getOcrProvider()).append("\n");
+        }
+        if (params.getPeroOcrEngine() != null) {
+            sb.append("PeroOCR engine: ").append(params.getPeroOcrEngine()).append("\n");
+        }
+        if (params.getTuzkaOcrEngine() != null) {
+            sb.append("TuzkaOCR engine: ").append(params.getTuzkaOcrEngine()).append("\n");
         }
         if (params.getNotBefore() != null && params.getNotAfter() != null) {
             sb.append("Naplánováno mezi: ").append(params.getNotBefore()).append(" - ").append(params.getNotAfter()).append("\n");
@@ -414,6 +420,10 @@ public class BatchManager {
         params.setPids(pids);
         params.setGeneratePageType(options.isGeneratePageType());
         params.setPeroOcrEngine(peroOcrEngine);
+        BatchParams ocrSelection = options.getOcrSelection();
+        OcrProcessorFactory.configure(params, options.getConfig(),
+                ocrSelection == null ? null : ocrSelection.getOcrProvider(),
+                ocrSelection == null ? null : ocrSelection.getTuzkaOcrEngine());
         params.setMetakatEngine(metakatEngine);
         batch.setParamsFromObject(params);
 
