@@ -18,7 +18,14 @@ package cz.cas.lib.proarc.common.dao.empiredb;
 
 import cz.cas.lib.proarc.common.dao.Dao;
 import cz.cas.lib.proarc.common.dao.Transaction;
+import cz.cas.lib.proarc.common.dao.WorkflowItemInUseException;
+import java.math.BigDecimal;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import org.apache.empire.db.DBCommand;
+import org.apache.empire.db.DBTableColumn;
 
 /**
  *
@@ -52,6 +59,28 @@ public abstract class EmpireDao implements Dao {
 
     protected final Connection getConnection() {
         return tx.getConnection();
+    }
+
+    /** Locks the referenced item so concurrent FK assignments cannot race deletion. */
+    protected final void requireUnused(DBTableColumn idColumn, BigDecimal id,
+            DBTableColumn jobReference, String message) {
+        DBCommand lock = db.createCommand();
+        lock.select(idColumn);
+        lock.where(idColumn.is(id));
+        try (PreparedStatement statement = getConnection().prepareStatement(lock.getSelect() + " FOR UPDATE");
+                ResultSet result = statement.executeQuery()) {
+            if (!result.next()) {
+                return;
+            }
+        } catch (SQLException ex) {
+            throw new IllegalStateException(ex);
+        }
+        DBCommand usage = db.createCommand();
+        usage.select(jobReference.count());
+        usage.where(jobReference.is(id));
+        if (db.querySingleInt(usage, 0, getConnection()) > 0) {
+            throw new WorkflowItemInUseException(message);
+        }
     }
 
 }

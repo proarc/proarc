@@ -22,16 +22,24 @@ import cz.cas.lib.proarc.common.dao.empiredb.ProarcDatabase.WorkflowJobTable;
 import cz.cas.lib.proarc.common.workflow.model.Job;
 import cz.cas.lib.proarc.common.workflow.model.JobFilter;
 import cz.cas.lib.proarc.common.workflow.model.JobView;
+import cz.cas.lib.proarc.common.workflow.model.Task;
+import cz.cas.lib.proarc.common.workflow.model.WorkflowLabel;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.util.Objects;
+import org.apache.empire.data.bean.BeanResult;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import org.apache.empire.db.DBColumnExpr;
 import org.apache.empire.db.DBCommand;
 import org.apache.empire.db.DBJoinType;
@@ -67,6 +75,72 @@ public class EmpireWorkflowJobDao extends EmpireDao implements WorkflowJobDao {
     }
 
     @Override
+    public List<Job> findByGroupId(BigDecimal groupId) {
+        Objects.requireNonNull(groupId, "groupId");
+        BeanResult<Job> beans = new BeanResult<>(Job.class, tableJob);
+        beans.getCommand().where(tableJob.groupId.is(groupId));
+        beans.getCommand().orderBy(tableJob.id);
+        beans.fetch(getConnection());
+        return Collections.unmodifiableList(beans);
+    }
+
+    @Override
+    public Job assignGroup(BigDecimal jobId, BigDecimal groupId, Timestamp timestamp) {
+        Objects.requireNonNull(jobId, "jobId");
+        Objects.requireNonNull(timestamp, "timestamp");
+        DBRecord record = new DBRecord();
+        try {
+            record.read(tableJob, jobId, getConnection());
+            record.setValue(tableJob.groupId, groupId);
+            record.setModified(tableJob.groupId, true);
+            record.setValue(tableJob.timestamp, timestamp);
+            try {
+                record.update(getConnection());
+            } catch (RecordUpdateInvalidException ex) {
+                throw new ConcurrentModificationException(ex);
+            }
+            Job job = new Job();
+            record.setBeanProperties(job);
+            return job;
+        } finally {
+            record.close();
+        }
+    }
+
+    @Override
+    public List<Job> findByMilestoneId(BigDecimal milestoneId) {
+        Objects.requireNonNull(milestoneId, "milestoneId");
+        BeanResult<Job> beans = new BeanResult<>(Job.class, tableJob);
+        beans.getCommand().where(tableJob.milestoneId.is(milestoneId));
+        beans.getCommand().orderBy(tableJob.id);
+        beans.fetch(getConnection());
+        return Collections.unmodifiableList(beans);
+    }
+
+    @Override
+    public Job assignMilestone(BigDecimal jobId, BigDecimal milestoneId, Timestamp timestamp) {
+        Objects.requireNonNull(jobId, "jobId");
+        Objects.requireNonNull(timestamp, "timestamp");
+        DBRecord record = new DBRecord();
+        try {
+            record.read(tableJob, jobId, getConnection());
+            record.setValue(tableJob.milestoneId, milestoneId);
+            record.setModified(tableJob.milestoneId, true);
+            record.setValue(tableJob.timestamp, timestamp);
+            try {
+                record.update(getConnection());
+            } catch (RecordUpdateInvalidException ex) {
+                throw new ConcurrentModificationException(ex);
+            }
+            Job job = new Job();
+            record.setBeanProperties(job);
+            return job;
+        } finally {
+            record.close();
+        }
+    }
+
+    @Override
     public void update(Job job) throws ConcurrentModificationException {
         Connection c = getConnection();
         DBRecord r = new DBRecord();
@@ -75,7 +149,13 @@ public class EmpireWorkflowJobDao extends EmpireDao implements WorkflowJobDao {
         } else {
             r.read(tableJob, job.getId(), c);
         }
-        r.setRecordValues(job);
+        // Existing clients edit job fields without sending groupId or milestoneId.
+        // Ordinary edits must preserve these assignments.
+        if (job.getId() == null) {
+            r.setRecordValues(job);
+        } else {
+            r.setRecordValues(job, Arrays.asList(tableJob.groupId, tableJob.milestoneId));
+        }
         try {
             // this column is "always changed", because we need update timestamp of job (optimistic transactions on materials)
             r.setModified(tableJob.label, true);
@@ -105,6 +185,11 @@ public class EmpireWorkflowJobDao extends EmpireDao implements WorkflowJobDao {
     public List<JobView> view(JobFilter filter) {
         DBCommand cmd = db.createCommand();
         cmd.select(tableJob.getColumns());
+        var groups = db.tableWorkflowUserGroup;
+        var milestones = db.tableWorkflowMilestone;
+        cmd.select(groups.label.as("group_Label"), milestones.label.as("milestone_Label"));
+        cmd.join(tableJob.groupId, groups.id, DBJoinType.LEFT);
+        cmd.join(tableJob.milestoneId, milestones.id, DBJoinType.LEFT);
         //cmd.select(db.tableUser.username);
         final ProarcDatabase.WorkflowPhysicalDocTable tpd = db.tableWorkflowPhysicalDoc;
         cmd.select(tpd.barcode, tpd.detail, tpd.field001, tpd.issue, tpd.sigla, tpd.signature, tpd.volume, tpd.year, tpd.edition);
@@ -205,6 +290,16 @@ public class EmpireWorkflowJobDao extends EmpireDao implements WorkflowJobDao {
         EmpireUtils.addWhereLike(cmd, tpd.year, filter.getMaterialYear());
         EmpireUtils.addWhereLike(cmd, tpd.edition, filter.getMaterialEdition());
         EmpireUtils.addWhereIs(cmd, tableJob.parentId, filter.getParentId());
+        if (filter.isRootOnly()) {
+            cmd.where(tableJob.parentId.is(null));
+        }
+        EmpireUtils.addWhereIs(cmd, tableJob.groupId, filter.getGroupId());
+        EmpireUtils.addWhereIs(cmd, tableJob.milestoneId, filter.getMilestoneId());
+        if (filter.getLabelId() != null) {
+            var links = db.tableWorkflowJobLabel;
+            cmd.join(tableJob.id, links.jobId);
+            cmd.where(links.labelId.is(filter.getLabelId()));
+        }
         EmpireUtils.addWhereIs(cmd, tableJob.profileName, filter.getProfileName());
         EmpireUtils.addWhereIs(cmd, tableJob.state, filter.getState() == null ? null : filter.getState().name());
         EmpireUtils.addWhereIs(cmd, tableJob.ownerId, filter.getUserId());
@@ -220,24 +315,108 @@ public class EmpireWorkflowJobDao extends EmpireDao implements WorkflowJobDao {
         EmpireUtils.addWhereDate(cmd, tableJob.created, filter.getCreated());
         EmpireUtils.addWhereDate(cmd, tableJob.timestamp, filter.getModified());
 
-        addOrderBy(cmd, filter.getSortBy(), tableJob.timestamp, true);
+        String sortBy = filter.getSortBy();
+        if ("groupId".equals(sortBy) || "-groupId".equals(sortBy)) {
+            cmd.orderBy(groups.label, sortBy.startsWith("-"));
+        } else if ("milestoneId".equals(sortBy) || "-milestoneId".equals(sortBy)) {
+            cmd.orderBy(milestones.label, sortBy.startsWith("-"));
+        } else {
+            addOrderBy(cmd, sortBy, tableJob.timestamp, true);
+        }
+        if (cmd.getOrderBy().stream().noneMatch(order -> tableJob.id.equals(order.getColumnExpr()))) {
+            cmd.orderBy(tableJob.id);
+        }
 
+        ArrayList<JobView> viewItems = new ArrayList<JobView>(filter.getMaxCount());
         DBReader reader = new DBReader();
         try {
             reader.open(cmd, getConnection());
             if (!reader.skipRows(filter.getOffset())) {
                 return Collections.emptyList();
             }
-            ArrayList<JobView> viewItems = new ArrayList<JobView>(filter.getMaxCount());
             for (Iterator<DBRecordData> it = reader.iterator(filter.getMaxCount()); it.hasNext();) {
                 DBRecordData rec = it.next();
                 JobView view = new JobView();
                 rec.setBeanProperties(view);
                 viewItems.add(view);
             }
-            return viewItems;
         } finally {
             reader.close();
+        }
+        populateNextTasks(viewItems);
+        populateLabels(viewItems);
+        return viewItems;
+    }
+
+    private void populateLabels(List<JobView> jobs) {
+        if (jobs.isEmpty()) {
+            return;
+        }
+        Map<BigDecimal, List<JobView>> byId = new HashMap<>();
+        for (JobView job : jobs) {
+            byId.computeIfAbsent(job.getId(), id -> new ArrayList<>()).add(job);
+        }
+        var links = db.tableWorkflowJobLabel;
+        var labels = db.tableWorkflowLabel;
+        DBCommand cmd = db.createCommand();
+        cmd.select(links.jobId);
+        cmd.select(labels.getColumns());
+        cmd.join(links.labelId, labels.id);
+        cmd.where(links.jobId.in(byId.keySet()));
+        cmd.orderBy(labels.label, labels.id);
+        DBReader reader = new DBReader();
+        try {
+            reader.open(cmd, getConnection());
+            for (Iterator<DBRecordData> it = reader.iterator(Integer.MAX_VALUE); it.hasNext();) {
+                WorkflowLabel label = new WorkflowLabel();
+                DBRecordData record = it.next();
+                record.setBeanProperties(label);
+                for (JobView job : byId.get(record.getDecimal(links.jobId))) {
+                    job.getLabelIds().add(label.getId());
+                    job.getLabels().add(label);
+                }
+            }
+        } finally {
+            reader.close();
+        }
+    }
+
+    /** Resolve the next task for the entire result page in one query. */
+    private void populateNextTasks(List<JobView> jobs) {
+        if (jobs.isEmpty()) {
+            return;
+        }
+        ProarcDatabase.WorkflowTaskTable tasks = db.tableWorkflowTask;
+        DBCommand cmd = db.createCommand();
+        cmd.select(tasks.id, tasks.jobId, tasks.typeRef, tasks.state, tasks.order,
+                tasks.assigneeUserId, tasks.assigneeGroupId);
+        cmd.where(tasks.jobId.in(jobs.stream().map(JobView::getId).toList()));
+        cmd.where(tasks.state.in(Task.State.STARTED.name(), Task.State.READY.name()));
+        Comparator<Task> order = Comparator
+                .comparingInt((Task task) -> task.getState() == Task.State.STARTED ? 0 : 1)
+                .thenComparing(Task::getOrder, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(Task::getId);
+        Map<BigDecimal, Task> nextTasks = new HashMap<>();
+        DBReader reader = new DBReader();
+        try {
+            reader.open(cmd, getConnection());
+            for (Iterator<DBRecordData> it = reader.iterator(Integer.MAX_VALUE); it.hasNext();) {
+                Task task = new Task();
+                it.next().setBeanProperties(task);
+                nextTasks.merge(task.getJobId(), task,
+                        (first, second) -> order.compare(first, second) <= 0 ? first : second);
+            }
+        } finally {
+            reader.close();
+        }
+        for (JobView job : jobs) {
+            Task next = nextTasks.get(job.getId());
+            if (next != null) {
+                job.setNextTaskId(next.getTypeRef());
+                job.setNextTaskRecordId(next.getId());
+                job.setAssigneeUserId(next.getAssigneeUserId());
+                job.setAssigneeGroupId(next.getAssigneeGroupId());
+            }
         }
     }
 
@@ -298,6 +477,15 @@ public class EmpireWorkflowJobDao extends EmpireDao implements WorkflowJobDao {
         }
         Connection c = getConnection();
         DBCommand cmd = db.createCommand();
+        cmd.where(db.tableNotification.jobId.is(jobId));
+        db.executeDelete(db.tableNotification, cmd, c);
+        cmd = db.createCommand();
+        cmd.where(db.tableWorkflowConversation.jobId.is(jobId));
+        db.executeDelete(db.tableWorkflowConversation, cmd, c);
+        cmd = db.createCommand();
+        cmd.where(db.tableWorkflowJobLabel.jobId.is(jobId));
+        db.executeDelete(db.tableWorkflowJobLabel, cmd, c);
+        cmd = db.createCommand();
         cmd.where(db.tableWorkflowJob.id.is(jobId));
         db.executeDelete(db.tableWorkflowJob, cmd, c);
     }

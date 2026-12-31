@@ -107,4 +107,29 @@ public class EmpireDaoFactory implements DaoFactory {
         return new EmpireWorkflowMaterialDao(db);
     }
 
+    @Override
+    public EmpireWorkflowUserGroupDao createWorkflowUserGroupDao() {
+        return new EmpireWorkflowUserGroupDao(db);
+    }
+
+    @Override
+    public EmpireWorkflowLabelDao createWorkflowLabelDao() {
+        return new EmpireWorkflowLabelDao(db);
+    }
+
+    @Override
+    public EmpireWorkflowMilestoneDao createWorkflowMilestoneDao() {
+        return new EmpireWorkflowMilestoneDao(db);
+    }
+
+    @Override
+    public EmpireWorkflowConversationDao createWorkflowConversationDao() {
+        return new EmpireWorkflowConversationDao(db);
+    }
+
+    @Override
+    public EmpireNotificationDao createNotificationDao() {
+        return new EmpireNotificationDao(db);
+    }
+
 }

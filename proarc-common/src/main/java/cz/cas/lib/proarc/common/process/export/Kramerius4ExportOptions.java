@@ -173,6 +173,7 @@ public final class Kramerius4ExportOptions {
             put(NdkClippingPlugin.MODEL_CLIPPING_COLLECTION, "model:clippingcollection");
             put(NdkClippingPlugin.MODEL_CLIPPING_DIRECTORY, "model:clippingdirectory");
             put(NdkClippingPlugin.MODEL_CLIPPING_UNIT, "model:clipping");
+            put(CollectionOfClippingsPlugin.MODEL_COLLECTION_OF_CLIPPINGS_VOLUME, "model:clippingsvolume");
         }
     };
 

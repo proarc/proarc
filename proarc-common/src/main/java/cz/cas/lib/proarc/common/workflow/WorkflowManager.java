@@ -102,6 +102,10 @@ public class WorkflowManager {
         return INSTANCE;
     }
 
+    public WorkflowCollaborationManager collaboration() {
+        return new WorkflowCollaborationManager(daoFactory);
+    }
+
     public static void setInstance(WorkflowManager instance) {
         INSTANCE = instance;
     }
@@ -167,6 +171,13 @@ public class WorkflowManager {
                 } else {
                     job.setTaskLabel(job.getTaskName());
                     job.setTaskHint("Unknown task XML ID: " + job.getTaskName());
+                }
+                if (job.getNextTaskId() != null) {
+                    TaskDefinition nextTaskProfile = wp.getTaskProfile(wd, job.getNextTaskId());
+                    job.setNextTaskLabel(nextTaskProfile == null ? job.getNextTaskId()
+                            : nextTaskProfile.getTitle(lang, nextTaskProfile.getName()));
+                    job.setNextTaskHint(nextTaskProfile == null ? "Unknown task XML ID: " + job.getNextTaskId()
+                            : nextTaskProfile.getHint(lang, null));
                 }
                 job.setDevice(getDevice(jobDao.getDevice(job.getId())));
             }
@@ -561,6 +572,7 @@ public class WorkflowManager {
             job.setCreated(old.getCreated());
             job.setProfileName(old.getProfileName());
             job.setModel(old.getModel());
+            job.setGroupId(old.getGroupId());
             jobDao.update(job);
             if (old.getState() != job.getState() && job.isClosed()) {
                 // close all open tasks
@@ -766,7 +778,7 @@ public class WorkflowManager {
 
         Task task = taskDao.create().addCreated(now)
                 .addJobId(job.getId())
-                .addOwnerId(resolveUserId(step.getWorker(), users, defaultUser, false))
+                .addAssigneeUserId(resolveUserId(step.getWorker(), users, defaultUser, false))
                 .addPriority(job.getPriority())
                 .setState(isBlockedNewTask(step, jobProfile) ? Task.State.WAITING : Task.State.READY)
                 .addTimestamp(now)

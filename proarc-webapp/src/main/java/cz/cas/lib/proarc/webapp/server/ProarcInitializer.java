@@ -26,6 +26,7 @@ import cz.cas.lib.proarc.common.dao.empiredb.EmpireConfiguration;
 import cz.cas.lib.proarc.common.dao.empiredb.EmpireDaoFactory;
 import cz.cas.lib.proarc.common.jobs.JobHandler;
 import cz.cas.lib.proarc.common.info.StorageUsage;
+import cz.cas.lib.proarc.common.notification.DiskNotificationMonitor;
 import cz.cas.lib.proarc.common.object.DigitalObjectManager;
 import cz.cas.lib.proarc.common.object.model.MetaModelRepository;
 import cz.cas.lib.proarc.common.process.BatchManager;
@@ -70,6 +71,8 @@ public final class ProarcInitializer {
     private final ExecutorService executor;
     private Future<Void> asyncTask;
     private DaoFactory daoFactory;
+    private DiskNotificationMonitor diskNotificationMonitor;
+    private boolean destroyed;
 
     public static ProarcInitializer getInstance() {
         return INSTANCE;
@@ -128,6 +131,15 @@ public final class ProarcInitializer {
             @Override
             public Void call() throws Exception {
                 asyncInitialization(config.getTypeOfStorage());
+                synchronized (ProarcInitializer.this) {
+                    if (destroyed) {
+                        return null;
+                    }
+                    diskNotificationMonitor = new DiskNotificationMonitor(config.getServerUsageActualFile().toPath(),
+                            config.getDiskNotificationThreshold(), UserUtil.getDefaultManger(),
+                            WorkflowManager.getInstance().collaboration());
+                    diskNotificationMonitor.start();
+                }
                 return null;
             }
         });
@@ -137,7 +149,12 @@ public final class ProarcInitializer {
     /**
      * Releases referenced resources.
      */
-    public void destroy() {
+    public synchronized void destroy() {
+        destroyed = true;
+        if (diskNotificationMonitor != null) {
+            diskNotificationMonitor.close();
+            diskNotificationMonitor = null;
+        }
         StorageUsage.getInstance().close();
 //        LOG.info("Destroing " + AppConfiguration.FULL_VERSION);
 //        HazelcastServerNode hazelcastServerNode = new HazelcastServerNode();

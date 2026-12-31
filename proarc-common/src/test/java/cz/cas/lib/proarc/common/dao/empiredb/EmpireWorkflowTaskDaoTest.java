@@ -16,10 +16,12 @@
  */
 package cz.cas.lib.proarc.common.dao.empiredb;
 
+import cz.cas.lib.proarc.common.dao.ConcurrentModificationException;
 import cz.cas.lib.proarc.common.workflow.model.Task;
 import cz.cas.lib.proarc.common.workflow.model.Task.State;
 import cz.cas.lib.proarc.common.workflow.model.TaskFilter;
 import cz.cas.lib.proarc.common.workflow.model.TaskView;
+import cz.cas.lib.proarc.common.workflow.model.WorkflowUserGroup;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.util.Arrays;
@@ -33,6 +35,8 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  *
@@ -104,8 +108,49 @@ public class EmpireWorkflowTaskDaoTest {
         assertEquals(result.getTypeRef(), task.getTypeRef());
     }
 
-    //    @Test
-    public void testUpdate() {
+    @Test
+    public void testUpdateAssignment() throws Exception {
+        IDataSet db = database(
+                support.loadFlatXmlDataStream(getClass(), "user.xml"),
+                support.loadFlatXmlDataStream(getClass(), "wf_job.xml"),
+                support.loadFlatXmlDataStream(getClass(), "wf_task.xml")
+        );
+        support.cleanInsert(support.getConnection(tx), db);
+        var groups = daos.createWorkflowUserGroupDao();
+        groups.setTransaction(tx);
+        WorkflowUserGroup group = groups.create();
+        group.setLabel("Scanning");
+        groups.update(group);
+        tx.commit();
+
+        Task original = dao.find(BigDecimal.ONE);
+        Task grouped = dao.updateAssignment(original.getId(), true, group.getId(), original.getTimestamp());
+        tx.commit();
+        assertEquals(group.getId(), grouped.getAssigneeGroupId());
+        assertEquals(original.getOwnerId(), grouped.getOwnerId());
+
+        Task assigned = dao.updateAssignment(grouped.getId(), false, BigDecimal.valueOf(2), grouped.getTimestamp());
+        tx.commit();
+        assertEquals(BigDecimal.valueOf(2), assigned.getAssigneeUserId());
+        assertEquals(original.getOwnerId(), assigned.getOwnerId());
+        TaskFilter filter = new TaskFilter();
+        filter.setAssigneeUserId(BigDecimal.valueOf(2));
+        filter.setAssigneeGroupId(group.getId());
+        assertEquals(List.of(original.getId()), dao.view(filter).stream().map(Task::getId).toList());
+        filter.setAssigneeUserId(BigDecimal.ONE);
+        assertEquals(0, dao.view(filter).size());
+
+        assertThrows(ConcurrentModificationException.class, () ->
+                dao.updateAssignment(original.getId(), true, null, new Timestamp(0)));
+        tx.rollback();
+        Task unassigned = dao.updateAssignment(assigned.getId(), false, null, assigned.getTimestamp());
+        tx.commit();
+        Task saved = dao.find(original.getId());
+        assertNull(unassigned.getAssigneeUserId());
+        assertNull(saved.getAssigneeUserId());
+        assertEquals(original.getOwnerId(), saved.getOwnerId());
+        assertEquals(group.getId(), saved.getAssigneeGroupId());
+        assertEquals(original.getState(), saved.getState());
     }
 
     @Test

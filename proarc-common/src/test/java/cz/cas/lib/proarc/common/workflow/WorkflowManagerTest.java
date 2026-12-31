@@ -153,6 +153,83 @@ public class WorkflowManagerTest {
     }
 
     @Test
+    public void testJobTaskSummaryLabels() throws Exception {
+        IDataSet db = database(
+                support.loadFlatXmlDataStream(EmpireWorkflowJobDaoTest.class, "user.xml"),
+                support.loadFlatXmlDataStream(EmpireWorkflowJobDaoTest.class, "wf_job.xml"),
+                support.loadFlatXmlDataStream(EmpireWorkflowJobDaoTest.class, "wf_task.xml"));
+        final IDatabaseConnection dbcon = support.getConnection();
+        support.cleanInsert(dbcon, db);
+        dbcon.getConnection().commit();
+        dbcon.close();
+
+        WorkflowManager wm = initWorkflowManager("WorkflowManagerAddProfile.xml");
+        JobFilter filter = new JobFilter();
+        filter.setId(BigDecimal.ONE);
+        filter.setLocale(Locale.forLanguageTag("cs"));
+        JobView job = wm.findJob(filter).get(0);
+        assertNull(job.getTaskDoneId());
+        assertNull(job.getTaskDoneLabel());
+        assertNull(job.getTaskDoneHint());
+        assertNull(job.getTaskDoneDate());
+        assertNull(job.getTaskDoneUserId());
+        assertNull(job.getTaskDoneUsername());
+        assertEquals("task.id1", job.getNextTaskId());
+        assertEquals("Úkol 1", job.getNextTaskLabel());
+        assertEquals("Nápověda úkolu 1", job.getNextTaskHint());
+
+        filter.setLocale(Locale.ENGLISH);
+        job = wm.findJob(filter).get(0);
+        assertEquals("Task 1", job.getNextTaskLabel());
+        assertEquals("Task 1 hint", job.getNextTaskHint());
+
+        var tx = daos.createTransaction();
+        try {
+            var tasks = daos.createWorkflowTaskDao();
+            tasks.setTransaction(tx);
+            Task task = tasks.find(BigDecimal.ONE);
+            task.setState(State.FINISHED);
+            tasks.update(task);
+            tx.commit();
+        } finally {
+            tx.close();
+        }
+        job = wm.findJob(filter).get(0);
+        assertEquals("task.id1", job.getTaskDoneId());
+        assertEquals("Task 1", job.getTaskDoneLabel());
+        assertEquals(job.getTaskName(), job.getTaskDoneId());
+        assertEquals(job.getTaskLabel(), job.getTaskDoneLabel());
+        assertEquals("Task 1 hint", job.getTaskDoneHint());
+        assertEquals(job.getTaskHint(), job.getTaskDoneHint());
+        assertNotNull(job.getTaskDoneDate());
+        assertEquals(job.getTaskDate(), job.getTaskDoneDate());
+        assertEquals("1", job.getTaskDoneUserId());
+        assertEquals(job.getTaskUser(), job.getTaskDoneUserId());
+        assertNotNull(job.getTaskDoneUsername());
+        assertEquals(job.getTaskUsername(), job.getTaskDoneUsername());
+        assertNull(job.getNextTaskId());
+        assertNull(job.getNextTaskLabel());
+        assertNull(job.getNextTaskHint());
+
+        tx = daos.createTransaction();
+        try {
+            var tasks = daos.createWorkflowTaskDao();
+            tasks.setTransaction(tx);
+            Task task = tasks.find(BigDecimal.ONE);
+            task.setState(State.READY);
+            task.setTypeRef("task.unknown");
+            tasks.update(task);
+            tx.commit();
+        } finally {
+            tx.close();
+        }
+        job = wm.findJob(filter).get(0);
+        assertEquals("task.unknown", job.getNextTaskId());
+        assertEquals("task.unknown", job.getNextTaskLabel());
+        assertEquals("Unknown task XML ID: task.unknown", job.getNextTaskHint());
+    }
+
+    @Test
     public void testAddJob() throws Exception {
         IDataSet db = database(
                 support.loadFlatXmlDataStream(EmpireWorkflowJobDaoTest.class, "user.xml"),
@@ -285,6 +362,56 @@ public class WorkflowManagerTest {
         assertEquals(Task.State.WAITING, tm.findTask(taskFilter, workflow).get(0).getState());
         taskFilter.setId(new BigDecimal(13));
         assertEquals(Task.State.WAITING, tm.findTask(taskFilter, workflow).get(0).getState());
+    }
+
+    @Test
+    public void testCompletionUserIsIndependentOfAssignment() throws Exception {
+        IDataSet db = database(
+                support.loadFlatXmlDataStream(EmpireWorkflowJobDaoTest.class, "user.xml"),
+                support.loadFlatXmlDataStream(WorkflowManagerTest.class, "WorkflowManagerUpdateTaskState.xml")
+        );
+        final IDatabaseConnection dbcon = support.getConnection();
+        support.cleanInsert(dbcon, db);
+        dbcon.getConnection().commit();
+        dbcon.close();
+
+        WorkflowManager wm = initWorkflowManager("WorkflowManagerUpdateTaskStateProfile.xml");
+        TaskManager tm = wm.tasks();
+        WorkflowDefinition workflow = wp.getProfiles();
+        WorkflowCollaborationManager collaboration = new WorkflowCollaborationManager(daos);
+        var group = collaboration.saveGroup(null, null, "Scanning", null, null);
+        Task task = tm.getTask(new BigDecimal(2));
+        task = collaboration.assignTaskUser(task.getId(), 1, task.getTimestamp());
+        task = collaboration.assignTaskGroup(task.getId(), group.getId(), task.getTimestamp());
+        task.setOwnerId(BigDecimal.valueOf(2));
+        task.setState(State.FINISHED);
+        tm.updateTask(task, (Map<String, Object>) null, workflow);
+
+        task = tm.getTask(task.getId());
+        assertEquals(BigDecimal.valueOf(2), task.getOwnerId());
+        assertEquals(BigDecimal.ONE, task.getAssigneeUserId());
+        assertEquals(group.getId(), task.getAssigneeGroupId());
+
+        // A later ordinary edit cannot replace the completion user or assignment.
+        task.setOwnerId(BigDecimal.ONE);
+        task.setAssigneeUserId(null);
+        task.setAssigneeGroupId(null);
+        task.setNote("Edited after completion");
+        tm.updateTask(task, (Map<String, Object>) null, workflow);
+        task = tm.getTask(task.getId());
+        assertEquals(BigDecimal.valueOf(2), task.getOwnerId());
+        assertEquals(BigDecimal.ONE, task.getAssigneeUserId());
+        assertEquals(group.getId(), task.getAssigneeGroupId());
+
+        task.setState(State.STARTED);
+        tm.updateTask(task, (Map<String, Object>) null, workflow);
+        task = tm.getTask(task.getId());
+        assertNull(task.getOwnerId());
+        assertEquals(BigDecimal.ONE, task.getAssigneeUserId());
+        task.setOwnerId(BigDecimal.ONE);
+        task.setState(State.FINISHED);
+        tm.updateTask(task, (Map<String, Object>) null, workflow);
+        assertEquals(BigDecimal.ONE, tm.getTask(task.getId()).getOwnerId());
     }
 
     @Test

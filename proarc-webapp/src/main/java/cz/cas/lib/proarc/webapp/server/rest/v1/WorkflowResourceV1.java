@@ -167,7 +167,10 @@ public class WorkflowResourceV1 {
             @QueryParam(WorkflowModelConsts.JOB_FILTER_RAW_PATH) String rawPath,
             @QueryParam(WorkflowModelConsts.JOB_DEVICE_ID) String deviceId,
             @QueryParam(WorkflowModelConsts.JOB_MODEL) String model,
-            @QueryParam(WorkflowModelConsts.JOB_NOTE) String note
+            @QueryParam(WorkflowModelConsts.JOB_NOTE) String note,
+            @QueryParam("labelId") BigDecimal labelId,
+            @QueryParam("milestoneId") BigDecimal milestoneId,
+            @QueryParam("groupId") BigDecimal groupId
     ) {
         int pageSize = 100;
         JobFilter filter = new JobFilter();
@@ -175,6 +178,13 @@ public class WorkflowResourceV1 {
         filter.setMaxCount(pageSize);
         filter.setOffset(startRow);
         filter.setSortBy(sortBy);
+        filter.setLabelId(labelId);
+        filter.setMilestoneId(milestoneId);
+        filter.setGroupId(groupId);
+        boolean assignmentSearch = labelId != null || milestoneId != null || groupId != null
+                || "milestoneId".equals(sortBy) || "-milestoneId".equals(sortBy)
+                || "groupId".equals(sortBy) || "-groupId".equals(sortBy);
+        filter.setRootOnly(assignmentSearch && id == null && parentId == null);
 
         filter.setId(id);
         filter.setCreated(created);
@@ -208,7 +218,7 @@ public class WorkflowResourceV1 {
         try {
             List<JobView> jobs;
             jobs = workflowManager.findJob(filter);
-            if (filter.getParentId() != null) {
+            if (assignmentSearch || filter.getParentId() != null) {
                 int resultSize = jobs.size();
                 int endRow = startRow + resultSize;
                 int total = (resultSize != pageSize) ? endRow : endRow + 1;
@@ -499,7 +509,9 @@ public class WorkflowResourceV1 {
             @QueryParam(WorkflowModelConsts.TASK_FILTER_OFFSET) int startRow,
             @QueryParam(WorkflowModelConsts.TASK_FILTER_SORTBY) String sortBy,
             @QueryParam(WorkflowModelConsts.MATERIAL_BARCODE) String barcode,
-            @QueryParam(WorkflowModelConsts.MATERIAL_SIGNATURE) String signature
+            @QueryParam(WorkflowModelConsts.MATERIAL_SIGNATURE) String signature,
+            @QueryParam("assigneeUserId") BigDecimal assigneeUserId,
+            @QueryParam("assigneeGroupId") BigDecimal assigneeGroupId
     ) {
         int pageSize = 100;
         TaskFilter filter = new TaskFilter();
@@ -519,6 +531,8 @@ public class WorkflowResourceV1 {
         filter.setUserId(userId);
         filter.setBarcode(barcode);
         filter.setSignature(signature);
+        filter.setAssigneeUserId(assigneeUserId);
+        filter.setAssigneeGroupId(assigneeGroupId);
         filter.setOrder(order);
         filter.setNote(note);
         WorkflowDefinition workflow = workflowProfiles.getProfiles();
@@ -573,7 +587,7 @@ public class WorkflowResourceV1 {
         if (task == null) {
             return ProArcResponse.asError("No task!");
         }
-        if (task.getOwnerId() == null) {
+        if (task.getState() == Task.State.FINISHED) {
             task.setOwnerId(new BigDecimal(session.getUser().getId()));
         }
         WorkflowDefinition workflow = workflowProfiles.getProfiles();
@@ -635,8 +649,8 @@ public class WorkflowResourceV1 {
                     originalState = task.getState();
                     task.setState(tasks.getState());
                 }
-                if (tasks.getOwnerId() != null) {
-                    task.setOwnerId(tasks.getOwnerId());
+                if (task.getState() == Task.State.FINISHED) {
+                    task.setOwnerId(BigDecimal.valueOf(session.getUser().getId()));
                 }
                 if (tasks.getPriority() != null) {
                     task.setPriority(tasks.getPriority() != null ? tasks.getPriority() : 2);

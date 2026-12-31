@@ -226,6 +226,13 @@ public class TaskManager {
             task.setCreated(old.getCreated());
             task.setJobId(old.getJobId());
             task.setTypeRef(old.getTypeRef());
+            task.setAssigneeUserId(old.getAssigneeUserId());
+            task.setAssigneeGroupId(old.getAssigneeGroupId());
+            if (task.getState() != State.FINISHED) {
+                task.setOwnerId(null);
+            } else if (old.getState() == State.FINISHED) {
+                task.setOwnerId(old.getOwnerId());
+            }
             Job job = jobDao.find(task.getJobId());
             if (job == null) {
                 throw new WorkflowException("Job not found: " + task.getJobId()).addJobNotFound(task.getJobId());
@@ -560,7 +567,7 @@ public class TaskManager {
 
         Task task = taskDao.create().addCreated(now)
                 .addJobId(job.getId())
-                .addOwnerId(WorkflowManager.resolveUserId(step.getWorker(), users, defaultUser, false))
+                .addAssigneeUserId(WorkflowManager.resolveUserId(step.getWorker(), users, defaultUser, false))
                 .addPriority(job.getPriority())
                 .setState(blocked ? Task.State.WAITING : Task.State.READY)
                 .addTimestamp(now)

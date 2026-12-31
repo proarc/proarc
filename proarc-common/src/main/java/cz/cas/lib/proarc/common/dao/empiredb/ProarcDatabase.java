@@ -18,6 +18,7 @@ package cz.cas.lib.proarc.common.dao.empiredb;
 
 import cz.cas.lib.proarc.common.dao.BatchItem;
 import cz.cas.lib.proarc.common.dao.empiredb.EmpireUtils.EnhancedDBTable;
+import cz.cas.lib.proarc.common.notification.Notification;
 import cz.cas.lib.proarc.common.workflow.model.Job;
 import cz.cas.lib.proarc.common.workflow.model.MaterialType;
 import cz.cas.lib.proarc.common.workflow.model.Task;
@@ -25,9 +26,11 @@ import cz.cas.lib.proarc.common.workflow.model.ValueType;
 import cz.cas.lib.proarc.common.workflow.profile.Way;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.apache.empire.data.DataType;
+import org.apache.empire.db.DBCmdType;
 import org.apache.empire.db.DBColumn;
 import org.apache.empire.db.DBCommand;
 import org.apache.empire.db.DBDatabase;
@@ -41,7 +44,7 @@ import org.apache.empire.db.exceptions.QueryFailedException;
 import org.apache.empire.db.postgresql.DBDatabaseDriverPostgreSQL;
 
 /**
- * Database schema version 23. It adds permission to review import batches.
+ * Database schema version 29. It separates workflow task assignments from completion users.
  *
  * <p><b>Warning:</b> declare sequence names the same way like PostgreSql
  * ({@code {tablename}_{column_name}_seq}).
@@ -53,7 +56,7 @@ public class ProarcDatabase extends DBDatabase {
     private static final long serialVersionUID = 1L;
     private static final Logger LOG = Logger.getLogger(ProarcDatabase.class.getName());
     /** the schema version */
-    public static final int VERSION = 23;
+    public static final int VERSION = 29;
 
     public final ProarcVersionTable tableProarcVersion = new ProarcVersionTable(this);
     public final BatchTable tableBatch = new BatchTable(this);
@@ -71,55 +74,25 @@ public class ProarcDatabase extends DBDatabase {
     public final WorkflowFolderTable tableWorkflowFolder = new WorkflowFolderTable(this);
     public final WorkflowDigObjTable tableWorkflowDigObj = new WorkflowDigObjTable(this);
     public final WorkflowPhysicalDocTable tableWorkflowPhysicalDoc = new WorkflowPhysicalDocTable(this);
+    public final WorkflowUserGroupTable tableWorkflowUserGroup = new WorkflowUserGroupTable(this);
+    public final WorkflowUserGroupMemberTable tableWorkflowUserGroupMember = new WorkflowUserGroupMemberTable(this);
+    public final WorkflowLabelTable tableWorkflowLabel = new WorkflowLabelTable(this);
+    public final WorkflowJobLabelTable tableWorkflowJobLabel = new WorkflowJobLabelTable(this);
+    public final WorkflowMilestoneTable tableWorkflowMilestone = new WorkflowMilestoneTable(this);
+    public final WorkflowConversationTable tableWorkflowConversation = new WorkflowConversationTable(this);
+    public final NotificationTable tableNotification = new NotificationTable(this);
+
+    public final NotificationPreferenceTable tableNotificationPreference = new NotificationPreferenceTable(this);
+    public final DBRelation relationNotificationPreference_UserId_Fk;
 
     // relations
     public final DBRelation relationWorkflowJob_ParentId_Fk;
+    public final DBRelation relationWorkflowJob_GroupId_Fk;
+    public final DBRelation relationWorkflowJob_MilestoneId_Fk;
+    public final DBRelation relationWorkflowTask_AssigneeGroupId_Fk;
+    public final DBRelation relationWorkflowTask_AssigneeUserId_Fk;
     public final DBRelation relationWorkflowMaterialInTask_MaterialId_Fk;
     public final DBRelation relationWorkflowMaterialInTask_TaskId_Fk;
-
-//    public static int upgradeToVersionXX(
-//            int currentSchemaVersion, ProarcDatabase schema,
-//            Connection conn, EmpireConfiguration conf) throws SQLException {
-//
-//        if (currentSchemaVersion < VERSION) {
-//            LOG.log(Level.INFO, "Upgrading ProArc schema from version " + currentSchemaVersion + ".");
-//            currentSchemaVersion = ProarcDatabaseVXX.upgradeToVersionXX+1(currentSchemaVersion, context, conf);
-//        }
-//        if (currentSchemaVersion > VERSION) {
-//            // ignore higher versions
-//            return currentSchemaVersion;
-//        } else if (currentSchemaVersion != VERSION) {
-//            throw new SQLException("Cannot upgrade from schema version " + currentSchemaVersion);
-//        }
-////        ProarcDatabaseVXX schema = new ProarcDatabaseVXX();
-//        try {
-//            schema.open(context);
-//            upgradeDdl(schema, context);
-//            LOG.log(Level.INFO, "Upgrading ProArc schema from version " + currentSchemaVersion + ".");
-//            int schemaVersion = schema.initVersion(context, VERSION);
-//
-//            context.commit();
-//            return schemaVersion;
-//        } finally {
-
-    /// /            schema.close(context);
-//        }
-//    }
-//
-//    private static void upgradeDdl(ProarcDatabase schema, DBContext context) throws SQLException {
-//        try {
-//            context.getConnection().setAutoCommit(true);
-//            DBDatabaseDriver driver = schema.getDriver();
-//            DBSQLScript script = new DBSQLScript(context);
-//
-//            // TO-DO
-//
-//            LOG.fine(script.toString());
-//            script.executeAll();
-//        } finally {
-//            context.getConnection().setAutoCommit(false);
-//        }
-//    }
 
     public static class ProarcVersionTable extends DBTable {
 
@@ -432,6 +405,8 @@ public class ProarcDatabase extends DBDatabase {
         public final DBTableColumn created;
         public final DBTableColumn id;
         public final DBTableColumn parentId;
+        public final DBTableColumn groupId;
+        public final DBTableColumn milestoneId;
         public final DBTableColumn financed;
         public final DBTableColumn label;
         public final DBTableColumn note;
@@ -446,6 +421,9 @@ public class ProarcDatabase extends DBDatabase {
             super("PROARC_WF_JOB", db);
             id = addSequenceColumn("ID");
             parentId = addColumn("PARENT_ID", DataType.INTEGER, 0, false);
+            groupId = addColumn("GROUP_ID", DataType.INTEGER, 0, false);
+            milestoneId = addColumn("MILESTONE_ID", DataType.INTEGER, 0, false);
+            milestoneId.setBeanPropertyName("milestoneId");
             ownerId = addColumn("OWNER_ID", DataType.INTEGER, 0, false);
             profileName = addColumn("PROFILE_NAME", DataType.TEXT, 500, true);
             model = addColumn("MODEL", DataType.TEXT, 500, false);
@@ -459,6 +437,8 @@ public class ProarcDatabase extends DBDatabase {
             created = addColumn("CREATED", DataType.DATETIME, 0, true);
             timestamp = addTimestampColumn("TIMESTAMP");
             setPrimaryKey(id);
+            addIndex("PROARC_WF_JOB_GROUP_IDX", false, new DBColumn[]{groupId});
+            addIndex("PROARC_WF_JOB_MILESTONE_IDX", false, new DBColumn[]{milestoneId});
 //            addIndex(String.format("%s_IDX", getName()), false, new DBColumn[] {
 //                ownerId, created, timestamp, state, priority, financed });
         }
@@ -470,6 +450,8 @@ public class ProarcDatabase extends DBDatabase {
         public final DBTableColumn created;
         public final DBTableColumn id;
         public final DBTableColumn jobId;
+        public final DBTableColumn assigneeGroupId;
+        public final DBTableColumn assigneeUserId;
         public final DBTableColumn note;
         public final DBTableColumn ownerId;
         public final DBTableColumn priority;
@@ -487,6 +469,8 @@ public class ProarcDatabase extends DBDatabase {
             id = addSequenceColumn("ID");
             typeRef = addColumn("TYPE_REF", DataType.TEXT, 500, true);
             jobId = addColumn("JOB_ID", DataType.INTEGER, 0, true);
+            assigneeGroupId = addColumn("ASSIGNEE_GROUP_ID", DataType.INTEGER, 0, false);
+            assigneeUserId = addColumn("ASSIGNEE_USER_ID", DataType.INTEGER, 0, false);
             ownerId = addColumn("OWNER_ID", DataType.INTEGER, 0, false);
             state = addColumn("STATE", DataType.TEXT, 100, true);
             state.setOptions(toOptions(Task.State.values()));
@@ -659,7 +643,179 @@ public class ProarcDatabase extends DBDatabase {
         }
     }
 
+    public static final class WorkflowUserGroupTable extends EnhancedDBTable {
+
+        private static final long serialVersionUID = 1L;
+        public final DBTableColumn id;
+        public final DBTableColumn timestamp;
+        public final DBTableColumn created;
+        public final DBTableColumn label;
+        public final DBTableColumn hint;
+        public final DBTableColumn note;
+
+        public WorkflowUserGroupTable(DBDatabase db) {
+            super("PROARC_WF_USERGROUP", db);
+            id = addSequenceColumn("ID");
+            timestamp = addTimestampColumn("TIMESTAMP");
+            created = addColumn("CREATED", DataType.DATETIME, 0, true, SYSDATE);
+            label = addColumn("LABEL", DataType.TEXT, 2000, true);
+            hint = addColumn("HINT", DataType.CLOB, 0, false);
+            note = addColumn("NOTE", DataType.CLOB, 0, false);
+            setPrimaryKey(id);
+        }
+    }
+
+    public static final class WorkflowUserGroupMemberTable extends EnhancedDBTable {
+
+        private static final long serialVersionUID = 1L;
+        public final DBTableColumn groupId;
+        public final DBTableColumn userId;
+
+        public WorkflowUserGroupMemberTable(DBDatabase db) {
+            super("PROARC_WF_USERGROUP_MEMBER", db);
+            groupId = addColumn("GROUP_ID", DataType.INTEGER, 0, true);
+            userId = addColumn("USER_ID", DataType.INTEGER, 0, true);
+            setPrimaryKey(groupId, userId);
+            addIndex("PROARC_WF_USERGROUP_MEMBER_USER_IDX", false, new DBColumn[]{userId});
+        }
+    }
+
+    public static final class WorkflowLabelTable extends EnhancedDBTable {
+
+        private static final long serialVersionUID = 1L;
+        public final DBTableColumn id;
+        public final DBTableColumn timestamp;
+        public final DBTableColumn created;
+        public final DBTableColumn label;
+        public final DBTableColumn hint;
+        public final DBTableColumn color;
+
+        public WorkflowLabelTable(DBDatabase db) {
+            super("PROARC_WF_LABEL", db);
+            id = addSequenceColumn("ID");
+            timestamp = addTimestampColumn("TIMESTAMP");
+            created = addColumn("CREATED", DataType.DATETIME, 0, true, SYSDATE);
+            label = addColumn("LABEL", DataType.TEXT, 2000, true);
+            hint = addColumn("HINT", DataType.CLOB, 0, false);
+            color = addColumn("COLOR", DataType.TEXT, 7, false);
+            setPrimaryKey(id);
+        }
+    }
+
+    public static final class WorkflowJobLabelTable extends EnhancedDBTable {
+
+        private static final long serialVersionUID = 1L;
+        public final DBTableColumn jobId;
+        public final DBTableColumn labelId;
+
+        public WorkflowJobLabelTable(DBDatabase db) {
+            super("PROARC_WF_JOB_LABEL", db);
+            jobId = addColumn("JOB_ID", DataType.INTEGER, 0, true);
+            labelId = addColumn("LABEL_ID", DataType.INTEGER, 0, true);
+            setPrimaryKey(jobId, labelId);
+            addIndex("PROARC_WF_JOB_LABEL_LABEL_IDX", false, new DBColumn[]{labelId});
+        }
+    }
+
+    public static final class WorkflowMilestoneTable extends EnhancedDBTable {
+
+        private static final long serialVersionUID = 1L;
+        public final DBTableColumn id;
+        public final DBTableColumn timestamp;
+        public final DBTableColumn created;
+        public final DBTableColumn label;
+        public final DBTableColumn hint;
+        public final DBTableColumn dueDate;
+
+        public WorkflowMilestoneTable(DBDatabase db) {
+            super("PROARC_WF_MILESTONE", db);
+            id = addSequenceColumn("ID");
+            timestamp = addTimestampColumn("TIMESTAMP");
+            created = addColumn("CREATED", DataType.DATETIME, 0, true, SYSDATE);
+            label = addColumn("LABEL", DataType.TEXT, 2000, true);
+            hint = addColumn("HINT", DataType.CLOB, 0, false);
+            dueDate = addColumn("DUE_DATE", DataType.DATE, 0, false);
+            dueDate.setBeanPropertyName("dueDate");
+            setPrimaryKey(id);
+        }
+    }
+
+    /** One immutable message; read a job's conversation ordered by CREATED, ID ascending. */
+    public static final class WorkflowConversationTable extends EnhancedDBTable {
+
+        private static final long serialVersionUID = 1L;
+        public final DBTableColumn id;
+        public final DBTableColumn created;
+        public final DBTableColumn comment;
+        public final DBTableColumn jobId;
+        public final DBTableColumn userId;
+
+        public WorkflowConversationTable(DBDatabase db) {
+            super("PROARC_WF_CONVERSATION", db);
+            id = addSequenceColumn("ID");
+            created = addColumn("CREATED", DataType.DATETIME, 0, true, SYSDATE);
+            comment = addColumn("COMMENT", DataType.CLOB, 0, true);
+            jobId = addColumn("JOB_ID", DataType.INTEGER, 0, false);
+            userId = addColumn("USER_ID", DataType.INTEGER, 0, true);
+            setPrimaryKey(id);
+            addIndex("PROARC_WF_CONVERSATION_JOB_IDX", false, new DBColumn[]{jobId, created, id});
+        }
+    }
+
+    /** A notification belongs to a single recipient, with an independent read state. */
+    public static final class NotificationTable extends EnhancedDBTable {
+
+        private static final long serialVersionUID = 1L;
+
+        public final DBTableColumn id;
+        /** Creation time, not an optimistic lock: reading must preserve notification order. */
+        public final DBTableColumn timestamp;
+        public final DBTableColumn state;
+        public final DBTableColumn group;
+        public final DBTableColumn label;
+        public final DBTableColumn jobId;
+        public final DBTableColumn userId;
+        public final DBTableColumn conversationId;
+
+        public NotificationTable(DBDatabase db) {
+            super("PROARC_NOTIFICATION", db);
+            id = addSequenceColumn("ID");
+            timestamp = addColumn("TIMESTAMP", DataType.DATETIME, 0, true, SYSDATE);
+            state = addColumn("STATE", DataType.TEXT, 20, true, Notification.State.UNREAD.name());
+            state.setOptions(toOptions(Notification.State.values()));
+            state.setBeanPropertyName("stateAsString");
+            group = addColumn("NOTIFICATION_GROUP", DataType.TEXT, 20, true, Notification.Group.komentarWf.name());
+            group.setOptions(toOptions(Notification.Group.values()));
+            group.setBeanPropertyName("groupAsString");
+            label = addColumn("LABEL", DataType.CLOB, 0, true);
+            jobId = addColumn("JOB_ID", DataType.INTEGER, 0, false);
+            userId = addColumn("USER_ID", DataType.INTEGER, 0, true);
+            conversationId = addColumn("CONVERSATION_ID", DataType.INTEGER, 0, false);
+            setPrimaryKey(id);
+            addIndex("PROARC_NOTIFICATION_USER_STATE_IDX", false, new DBColumn[]{userId, state});
+            addIndex("PROARC_NOTIFICATION_CONVERSATION_USER_IDX", true, new DBColumn[]{conversationId, userId});
+            addIndex("PROARC_NOTIFICATION_JOB_IDX", false, new DBColumn[]{jobId});
+        }
+    }
+
+    public static final class NotificationPreferenceTable extends DBTable {
+        private static final long serialVersionUID = 1L;
+        public final DBTableColumn userId;
+        public final DBTableColumn workflowEnabled;
+        public final DBTableColumn chatEnabled;
+
+        public NotificationPreferenceTable(DBDatabase db) {
+            super("PROARC_NOTIFICATION_PREFERENCE", db);
+            userId = addColumn("USER_ID", DataType.INTEGER, 0, true);
+            workflowEnabled = addColumn("WORKFLOW_ENABLED", DataType.BOOL, 0, true, true);
+            chatEnabled = addColumn("CHAT_ENABLED", DataType.BOOL, 0, true, true);
+            setPrimaryKey(userId);
+        }
+    }
+
     public ProarcDatabase() {
+        relationNotificationPreference_UserId_Fk = addRelation("PROARC_NOTIF_PREF_USER_FK",
+                tableNotificationPreference.userId.referenceOn(tableUser.id));
         addRelation(tableBatch.userId.referenceOn(tableUser.id));
         addRelation(tableBatchItem.batchId.referenceOn(tableBatch.id));
         // users
@@ -671,6 +827,11 @@ public class ProarcDatabase extends DBDatabase {
         // workflow
         addRelation(tableWorkflowJob.ownerId.referenceOn(tableUser.id));
         relationWorkflowJob_ParentId_Fk = addRelation(tableWorkflowJob.parentId.referenceOn(tableWorkflowJob.id));
+        relationWorkflowTask_AssigneeUserId_Fk = addRelation(tableWorkflowTask.assigneeUserId.referenceOn(tableUser.id));
+        relationWorkflowTask_AssigneeGroupId_Fk = addRelation(tableWorkflowTask.assigneeGroupId.referenceOn(tableWorkflowUserGroup.id));
+        relationWorkflowJob_GroupId_Fk = addRelation(tableWorkflowJob.groupId.referenceOn(tableWorkflowUserGroup.id));
+        relationWorkflowJob_MilestoneId_Fk = addRelation("PROARC_WF_JOB_MILESTONE_FK",
+                tableWorkflowJob.milestoneId.referenceOn(tableWorkflowMilestone.id));
         addRelation(tableWorkflowTask.jobId.referenceOn(tableWorkflowJob.id));
         addRelation(tableWorkflowTask.ownerId.referenceOn(tableUser.id));
         addRelation(tableWorkflowParameter.taskId.referenceOn(tableWorkflowTask.id));
@@ -681,6 +842,15 @@ public class ProarcDatabase extends DBDatabase {
                 addRelation(tableWorkflowMaterialInTask.materialId.referenceOn(tableWorkflowMaterial.id));
         relationWorkflowMaterialInTask_TaskId_Fk =
                 addRelation(tableWorkflowMaterialInTask.taskId.referenceOn(tableWorkflowTask.id));
+        addRelation(tableWorkflowUserGroupMember.groupId.referenceOn(tableWorkflowUserGroup.id));
+        addRelation(tableWorkflowUserGroupMember.userId.referenceOn(tableUser.id));
+        addRelation(tableWorkflowJobLabel.jobId.referenceOn(tableWorkflowJob.id));
+        addRelation(tableWorkflowJobLabel.labelId.referenceOn(tableWorkflowLabel.id));
+        addRelation(tableWorkflowConversation.jobId.referenceOn(tableWorkflowJob.id));
+        addRelation(tableWorkflowConversation.userId.referenceOn(tableUser.id));
+        addRelation(tableNotification.jobId.referenceOn(tableWorkflowJob.id));
+        addRelation(tableNotification.userId.referenceOn(tableUser.id));
+        addRelation(tableNotification.conversationId.referenceOn(tableWorkflowConversation.id));
     }
 
     void init(EmpireConfiguration conf) throws SQLException {
@@ -691,8 +861,12 @@ public class ProarcDatabase extends DBDatabase {
             int schemaVersion = schemaExists(this, conn);
             if (schemaVersion > 0) {
                 LOG.log(Level.INFO, "Upgrading ProArc schema from version " + schemaVersion + ".");
-                schemaVersion = ProarcDatabaseV22.upgradeToVersion23(
-                        schemaVersion, this, conn, conf);
+                if (schemaVersion < 28) {
+                    schemaVersion = ProarcDatabaseV27.upgradeToVersion28(schemaVersion, this, conn, conf);
+                }
+                if (schemaVersion == 28) {
+                    schemaVersion = upgradeToVersion29(conn);
+                }
                 if (schemaVersion != VERSION) {
                     throw new SQLException("Invalid schema version " + schemaVersion);
                 }
@@ -701,6 +875,42 @@ public class ProarcDatabase extends DBDatabase {
             }
         } finally {
             conn.close();
+        }
+    }
+
+    private int upgradeToVersion29(Connection conn) throws SQLException {
+        try {
+            DBSQLScript script = new DBSQLScript();
+            getDriver().getDDLScript(DBCmdType.CREATE, tableWorkflowTask.assigneeGroupId, script);
+            getDriver().getDDLScript(DBCmdType.CREATE, tableWorkflowTask.assigneeUserId, script);
+            getDriver().getDDLScript(DBCmdType.CREATE, relationWorkflowTask_AssigneeUserId_Fk, script);
+            getDriver().getDDLScript(DBCmdType.CREATE, relationWorkflowTask_AssigneeGroupId_Fk, script);
+            script.executeAll(getDriver(), conn);
+            // Preserve existing task assignments before separating completion users.
+            try (Statement statement = conn.createStatement()) {
+                statement.executeUpdate("UPDATE proarc_wf_task SET assignee_user_id = owner_id");
+                statement.executeUpdate("UPDATE proarc_wf_task SET owner_id = NULL WHERE state <> 'FINISHED'");
+                statement.executeUpdate("""
+                        UPDATE proarc_wf_task task
+                        SET assignee_group_id = job.group_id, assignee_user_id = COALESCE(task.assignee_user_id, job.owner_id)
+                        FROM proarc_wf_job job
+                        JOIN (
+                            SELECT DISTINCT ON (job_id) id, job_id
+                            FROM proarc_wf_task
+                            WHERE state IN ('STARTED', 'READY')
+                            ORDER BY job_id, CASE WHEN state = 'STARTED' THEN 0 ELSE 1 END,
+                                     "ORDER" NULLS LAST, id
+                        ) current_task ON current_task.job_id = job.id
+                        WHERE task.id = current_task.id
+                          AND (job.group_id IS NOT NULL OR job.owner_id IS NOT NULL)
+                        """);
+            }
+            int version = initVersion(conn, 28, VERSION);
+            conn.commit();
+            return version;
+        } catch (RuntimeException | SQLException ex) {
+            conn.rollback();
+            throw ex;
         }
     }
 
@@ -729,6 +939,10 @@ public class ProarcDatabase extends DBDatabase {
     }
 
     int initVersion(Connection conn, Integer oldVersion) {
+        return initVersion(conn, oldVersion, VERSION);
+    }
+
+    int initVersion(Connection conn, Integer oldVersion, int newVersion) {
         ProarcDatabase db = this;
         DBRecord dbRecord = new DBRecord();
         if (oldVersion != null) {
@@ -738,9 +952,9 @@ public class ProarcDatabase extends DBDatabase {
             dbRecord.setValue(db.tableProarcVersion.id, 0);
         }
 
-        dbRecord.setValue(db.tableProarcVersion.schemaVersion, VERSION);
+        dbRecord.setValue(db.tableProarcVersion.schemaVersion, newVersion);
         dbRecord.update(conn);
-        return VERSION;
+        return newVersion;
     }
 
 }

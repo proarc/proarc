@@ -24,6 +24,7 @@ import cz.cas.lib.proarc.common.workflow.model.TaskFilter;
 import cz.cas.lib.proarc.common.workflow.model.TaskView;
 import java.math.BigDecimal;
 import java.sql.Connection;
+import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
@@ -35,6 +36,7 @@ import org.apache.empire.db.DBQuery;
 import org.apache.empire.db.DBQueryColumn;
 import org.apache.empire.db.DBReader;
 import org.apache.empire.db.DBRecord;
+import org.apache.empire.db.DBTableColumn;
 import org.apache.empire.db.DBRecordData;
 import org.apache.empire.db.exceptions.RecordNotFoundException;
 import org.apache.empire.db.exceptions.RecordUpdateInvalidException;
@@ -74,6 +76,29 @@ public class EmpireWorkflowTaskDao extends EmpireDao implements WorkflowTaskDao 
             throw new ConcurrentModificationException(ex);
         }
         r.setBeanProperties(task);
+    }
+
+    @Override
+    public Task updateAssignment(BigDecimal taskId, boolean group, BigDecimal assigneeId, Timestamp timestamp) {
+        DBRecord record = new DBRecord();
+        try {
+            Connection connection = getConnection();
+            record.read(tableTask, taskId, connection);
+            DBTableColumn assignment = group ? tableTask.assigneeGroupId : tableTask.assigneeUserId;
+            record.setValue(assignment, assigneeId);
+            record.setModified(assignment, true);
+            record.setValue(tableTask.timestamp, timestamp);
+            try {
+                record.update(connection);
+            } catch (RecordUpdateInvalidException ex) {
+                throw new ConcurrentModificationException(ex);
+            }
+            Task task = new Task();
+            record.setBeanProperties(task);
+            return task;
+        } finally {
+            record.close();
+        }
     }
 
     @Override
@@ -156,6 +181,8 @@ public class EmpireWorkflowTaskDao extends EmpireDao implements WorkflowTaskDao 
         if (!filter.getUserId().isEmpty()) {
             cmd.where(tableTask.ownerId.in(filter.getUserId()));
         }
+        EmpireUtils.addWhereIs(cmd, tableTask.assigneeUserId, filter.getAssigneeUserId());
+        EmpireUtils.addWhereIs(cmd, tableTask.assigneeGroupId, filter.getAssigneeGroupId());
         if (filter.getBarcode() != null) {
             cmd.where(db.tableWorkflowPhysicalDoc.barcode.is(filter.getBarcode()));
         }

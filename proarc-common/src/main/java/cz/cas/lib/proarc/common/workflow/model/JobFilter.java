@@ -139,6 +139,10 @@ public class JobFilter {
 
     private int maxCount = 100;
     private Locale locale;
+    private BigDecimal labelId;
+    private BigDecimal milestoneId;
+    private BigDecimal groupId;
+    private boolean rootOnly;
 
     public String getMaterialEdition() {
         return materialEdition;
@@ -251,6 +255,15 @@ public class JobFilter {
     public void setMaterialYear(String materialYear) {
         this.materialYear = materialYear;
     }
+
+    public BigDecimal getLabelId() { return labelId; }
+    public void setLabelId(BigDecimal labelId) { this.labelId = labelId; }
+    public BigDecimal getMilestoneId() { return milestoneId; }
+    public void setMilestoneId(BigDecimal milestoneId) { this.milestoneId = milestoneId; }
+    public BigDecimal getGroupId() { return groupId; }
+    public void setGroupId(BigDecimal groupId) { this.groupId = groupId; }
+    public boolean isRootOnly() { return rootOnly; }
+    public void setRootOnly(boolean rootOnly) { this.rootOnly = rootOnly; }
 
     public BigDecimal getParentId() {
         return parentId;

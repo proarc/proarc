@@ -1150,7 +1150,9 @@
     },
     "/export/bagit": {
       "post": {
-        "tags": ["Export"],
+        "tags": [
+          "Export"
+        ],
         "operationId": "createBagit",
         "description": "Schedule an externalProfile.bagit batch (EXTERNAL_PLANNED/RUNNING/DONE/FAILED) from a completed NDK, archive or FOXML export owned by the current user. The source export is deleted only after all BagIt ZIPs and checksum files are completed and recorded; failed packaging retains the source. Completed ZIPs are retained for repeatable upload. The response contains the new batch ID. Existing isBagit/ltpCesnet options automatically chain separate batches; each stage has its own state.",
         "requestBody": {
@@ -1159,28 +1161,48 @@
             "application/x-www-form-urlencoded": {
               "schema": {
                 "type": "object",
-                "required": ["sourceBatchId"],
+                "required": [
+                  "sourceBatchId"
+                ],
                 "properties": {
-                  "sourceBatchId": {"type": "integer", "format": "int32", "minimum": 1}
+                  "sourceBatchId": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 1
+                  }
                 }
               }
             }
           }
         },
         "responses": {
-          "401": {"$ref": "#/components/responses/AuthenticationRequired"},
-          "403": {"$ref": "#/components/responses/AccessForbidden"},
-          "503": {"$ref": "#/components/responses/AuthenticationUnavailable"},
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccessForbidden"
+          },
+          "503": {
+            "$ref": "#/components/responses/AuthenticationUnavailable"
+          },
           "default": {
             "description": "Scheduled stage, confirmation required (no stage scheduled), or validation error",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/response"}}}
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/response"
+                }
+              }
+            }
           }
         }
       }
     },
     "/export/cesnet/check": {
       "post": {
-        "tags": ["Export"],
+        "tags": [
+          "Export"
+        ],
         "operationId": "checkCesnet",
         "description": "Schedule a new externalProfile.cesnetCheck process and return its exportId; status and errors are stored in its process log. Requires allObjectsFunction; importToCatalogFunction is not required for the check. Validate an optional supplied CESNET application token or reuse the current user's cached token. Catalog configuration is optional. Stored packages with a catalogId are passed to a separate externalProfile.cesnetCatalog process, which requires importToCatalogFunction and keeps its own log. Packages without catalogId finish without catalog writes. Individual failures do not stop other packages; the check process is marked failed if any checks fail.",
         "requestBody": {
@@ -1201,9 +1223,22 @@
           }
         },
         "responses": {
-          "default": {"description": "ProArc response; data[0].exportId identifies the new check process.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/response"}}}},
-          "401": {"$ref": "#/components/responses/AuthenticationRequired"},
-          "403": {"$ref": "#/components/responses/AccessForbidden"}
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccessForbidden"
+          },
+          "default": {
+            "description": "ProArc response; data[0].exportId identifies the new check process.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/response"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1501,7 +1536,9 @@
     },
     "/import/cesnet": {
       "post": {
-        "tags": ["Import"],
+        "tags": [
+          "Import"
+        ],
         "operationId": "uploadFoldersCesnet",
         "description": "Requires export.ltpCesnet.enable=true and prepare-batch permission. Submit repeated folderPath fields relative to the current user's import root. Each distinct selected folder creates an independent BagIt batch followed by a CESNET batch; errors and confirmationRequired are returned per folder without cancelling other folders. The selected folder including all descendants forms one package. Source payloads are copied and retained. cesnet-upload.json and its temporary files are excluded from bags. Upload checkpoints and a credential-free history are written atomically to cesnet-upload.json in the source folder, including archive SHA-256, remote ID and timestamps. Existing history requires confirmCesnetUpload=true. Missing/expired/rejected tokens use the existing WAITING_CESNET_TOKEN queue and export/cesnet/resume; no repackaging is needed. Temporary archives are removed only after successful upload and history persistence. Import-folder listings expose actions=[bagit_upload_cesnet] when the action is available. Inspect data per folder even when the envelope status is successful.",
         "requestBody": {
@@ -1510,23 +1547,54 @@
             "application/x-www-form-urlencoded": {
               "schema": {
                 "type": "object",
-                "required": ["folderPath"],
+                "required": [
+                  "folderPath"
+                ],
                 "properties": {
-                  "folderPath": {"type": "array", "minItems": 1, "items": {"type": "string"}},
-                  "confirmCesnetUpload": {"type": "boolean", "default": false},
-                  "ltpCesnetToken": {"type": "string", "writeOnly": true},
-                  "priority": {"type": "string", "default": "medium"},
-                  "nightOnly": {"type": "boolean", "default": false}
+                  "folderPath": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "confirmCesnetUpload": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "ltpCesnetToken": {
+                    "type": "string",
+                    "writeOnly": true
+                  },
+                  "priority": {
+                    "type": "string",
+                    "default": "medium"
+                  },
+                  "nightOnly": {
+                    "type": "boolean",
+                    "default": false
+                  }
                 }
               },
-              "encoding": {"folderPath": {"style": "form", "explode": true}}
+              "encoding": {
+                "folderPath": {
+                  "style": "form",
+                  "explode": true
+                }
+              }
             }
           }
         },
         "responses": {
           "default": {
             "description": "Per-folder scheduling results in response.data; batchId identifies the initial BagIt process and its nextBatchId links the CESNET process.",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/response"}}}
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/response"
+                }
+              }
+            }
           }
         }
       }
@@ -7760,8 +7828,22 @@
         ],
         "operationId": "search",
         "parameters": [
-            {"name": "ltpState", "in": "query", "description": "Current provider-qualified preservation state, e.g. cesnet:UPLOADED or cesnet:STORED.", "schema": {"type": "string"}},
-            {"name": "ltpId", "in": "query", "description": "CESNET package ID, including retained historical versions.", "schema": {"type": "string"}},
+          {
+            "name": "ltpState",
+            "in": "query",
+            "description": "Current provider-qualified preservation state, e.g. cesnet:UPLOADED or cesnet:STORED.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ltpId",
+            "in": "query",
+            "description": "CESNET package ID, including retained historical versions.",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "owner",
             "in": "query",
@@ -9625,6 +9707,37 @@
         }
       }
     },
+    "/user/directory": {
+      "get": {
+        "tags": [
+          "User"
+        ],
+        "operationId": "getDirectory",
+        "summary": "List display names of all users for conversations",
+        "description": "Requires authentication. Returns all users across organizations, including for non-administrators. Exposes only userId, name, forename, surname and organization for resolving conversation authors. GET /user retains its organization and administrator rules.",
+        "responses": {
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccessForbidden"
+          },
+          "503": {
+            "$ref": "#/components/responses/AuthenticationUnavailable"
+          },
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDirectoryResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/user": {
       "delete": {
         "tags": [
@@ -10285,7 +10398,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/response"
+                  "$ref": "#/components/schemas/WorkflowJobResponse"
                 }
               }
             }
@@ -10523,6 +10636,27 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "labelId",
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "milestoneId",
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "groupId",
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -10540,7 +10674,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/response"
+                  "$ref": "#/components/schemas/WorkflowJobResponse"
                 }
               }
             }
@@ -10554,7 +10688,7 @@
         "operationId": "addJob",
         "requestBody": {
           "content": {
-            "*/*": {
+            "application/x-www-form-urlencoded": {
               "schema": {
                 "type": "object",
                 "properties": {
@@ -10596,7 +10730,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/response"
+                  "$ref": "#/components/schemas/WorkflowJobResponse"
                 }
               }
             }
@@ -10610,7 +10744,7 @@
         "operationId": "updateJob",
         "requestBody": {
           "content": {
-            "*/*": {
+            "application/x-www-form-urlencoded": {
               "schema": {
                 "type": "object",
                 "properties": {
@@ -10668,7 +10802,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/response"
+                  "$ref": "#/components/schemas/WorkflowJobResponse"
                 }
               }
             }
@@ -10684,7 +10818,7 @@
         "operationId": "updateJobs",
         "requestBody": {
           "content": {
-            "*/*": {
+            "application/x-www-form-urlencoded": {
               "schema": {
                 "type": "object",
                 "properties": {
@@ -10732,7 +10866,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/response"
+                  "$ref": "#/components/schemas/WorkflowJobResponse"
                 }
               }
             }
@@ -10770,7 +10904,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/response"
+                  "$ref": "#/components/schemas/WorkflowTaskResponse"
                 }
               }
             }
@@ -10849,7 +10983,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/response"
+                  "$ref": "#/components/schemas/WorkflowMaterialResponse"
                 }
               }
             }
@@ -10885,7 +11019,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/response"
+                  "$ref": "#/components/schemas/WorkflowMaterialResponse"
                 }
               }
             }
@@ -10937,7 +11071,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/response"
+                  "$ref": "#/components/schemas/WorkflowMetadataResponse"
                 }
               }
             }
@@ -10951,7 +11085,7 @@
         "operationId": "updateDescriptionMetadata_1",
         "requestBody": {
           "content": {
-            "*/*": {
+            "application/x-www-form-urlencoded": {
               "schema": {
                 "type": "object",
                 "properties": {
@@ -11001,7 +11135,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/response"
+                  "$ref": "#/components/schemas/WorkflowMetadataResponse"
                 }
               }
             }
@@ -11046,7 +11180,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/StringRecord"
+                  "$ref": "#/components/schemas/WorkflowStringRecordResponse"
                 }
               }
             }
@@ -11084,7 +11218,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/response"
+                  "$ref": "#/components/schemas/WorkflowParameterResponse"
                 }
               }
             }
@@ -11129,7 +11263,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/response"
+                  "$ref": "#/components/schemas/WorkflowProfileResponse"
                 }
               }
             }
@@ -11144,6 +11278,18 @@
         ],
         "operationId": "getTask",
         "parameters": [
+          {
+            "name": "assigneeUserId",
+            "in": "query",
+            "schema": { "type": "number" },
+            "description": "Filter by assigned user. ownerId filters by completion user."
+          },
+          {
+            "name": "assigneeGroupId",
+            "in": "query",
+            "schema": { "type": "number" },
+            "description": "Filter by assigned workflow group."
+          },
           {
             "name": "created",
             "in": "query",
@@ -11292,7 +11438,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/response"
+                  "$ref": "#/components/schemas/WorkflowTaskResponse"
                 }
               }
             }
@@ -11336,7 +11482,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/response"
+                  "$ref": "#/components/schemas/WorkflowTaskResponse"
                 }
               }
             }
@@ -11372,7 +11518,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/response"
+                  "$ref": "#/components/schemas/WorkflowTaskResponse"
                 }
               }
             }
@@ -12598,6 +12744,1477 @@
           }
         }
       }
+    },
+    "/workflow/collaboration/groups": {
+      "get": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "getGroups",
+        "summary": "getGroups",
+        "description": "Requires authentication. ",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowUserGroupCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "addGroup",
+        "summary": "addGroup",
+        "description": "Requires workflow creation permission (wfCreateJobFunction). ",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowUserGroupCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "hint": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "label"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "updateGroup",
+        "summary": "updateGroup",
+        "description": "Requires workflow creation permission (wfCreateJobFunction). Supply the timestamp returned by the latest read, in epoch milliseconds, for optimistic locking. ",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowUserGroupCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "number"
+                  },
+                  "timestamp": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "hint": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "timestamp",
+                  "label"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "deleteGroup",
+        "summary": "Delete an unused workflow group",
+        "description": "Requires workflow creation permission (wfCreateJobFunction). Deletion is rejected if the item is used by a workflow job. Returns response.status = -1 and a readable errorMessage explaining that the item is in use. The item, its assignments, group memberships and job timestamps remain unchanged. Remove all job assignments before deleting.",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowUserGroupCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ]
+      }
+    },
+    "/workflow/collaboration/groups/members": {
+      "get": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "getMembers",
+        "summary": "getMembers",
+        "description": "Requires authentication. ",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegerCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "addMember",
+        "summary": "addMember",
+        "description": "Requires workflow creation permission (wfCreateJobFunction). ",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegerCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "groupId": {
+                    "type": "number"
+                  },
+                  "userId": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "groupId",
+                  "userId"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "removeMember",
+        "summary": "removeMember",
+        "description": "Requires workflow creation permission (wfCreateJobFunction). ",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegerCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/workflow/collaboration/labels": {
+      "get": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "getLabels",
+        "summary": "getLabels",
+        "description": "Requires authentication. ",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowLabelCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "addLabel",
+        "summary": "addLabel",
+        "description": "Requires workflow creation permission (wfCreateJobFunction). ",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowLabelCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "hint": {
+                    "type": "string"
+                  },
+                  "color": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "label"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "updateLabel",
+        "summary": "updateLabel",
+        "description": "Requires workflow creation permission (wfCreateJobFunction). Supply the timestamp returned by the latest read, in epoch milliseconds, for optimistic locking. ",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowLabelCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "number"
+                  },
+                  "timestamp": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "hint": {
+                    "type": "string"
+                  },
+                  "color": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "timestamp",
+                  "label"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "deleteLabel",
+        "summary": "Delete an unused label",
+        "description": "Requires workflow creation permission (wfCreateJobFunction). Deletion is rejected if the item is used by a workflow job. Returns response.status = -1 and a readable errorMessage explaining that the item is in use. The item, its assignments, group memberships and job timestamps remain unchanged. Remove all job assignments before deleting.",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowLabelCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ]
+      }
+    },
+    "/workflow/collaboration/jobs/labels": {
+      "get": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "getJobLabels",
+        "summary": "getJobLabels",
+        "description": "Requires authentication. ",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowLabelCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "addJobLabel",
+        "summary": "addJobLabel",
+        "description": "Requires workflow creation permission (wfCreateJobFunction). ",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowLabelCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "jobId": {
+                    "type": "number"
+                  },
+                  "labelId": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "jobId",
+                  "labelId"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "removeJobLabel",
+        "summary": "removeJobLabel",
+        "description": "Requires workflow creation permission (wfCreateJobFunction). ",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowLabelCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "labelId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ]
+      }
+    },
+    "/workflow/collaboration/jobs": {
+      "get": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "getGroupJobs",
+        "summary": "getGroupJobs",
+        "description": "Requires authentication. ",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ]
+      }
+    },
+    "/workflow/collaboration/tasks/group": {
+      "put": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "assignTaskGroup",
+        "summary": "assignTaskGroup",
+        "description": "Set assigneeGroupId on a workflow task without changing its completion user (ownerId). Omit groupId to clear the assignment. Requires workflow creation permission and the task timestamp in epoch milliseconds.",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "taskId": {
+                    "type": "number"
+                  },
+                  "groupId": {
+                    "type": "number"
+                  },
+                  "timestamp": {
+                    "type": "integer",
+                    "format": "int64"
+                  }
+                },
+                "required": [
+                  "taskId",
+                  "timestamp"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workflow/collaboration/tasks/user": {
+      "put": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "assignTaskUser",
+        "summary": "assignTaskUser",
+        "description": "Set assigneeUserId on a workflow task without changing its completion user (ownerId). Omit userId to clear the assignment. Requires workflow creation permission and the task timestamp in epoch milliseconds.",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "taskId": {
+                    "type": "number"
+                  },
+                  "userId": {
+                    "type": "integer",
+                    "format": "int32"
+                  },
+                  "timestamp": {
+                    "type": "integer",
+                    "format": "int64"
+                  }
+                },
+                "required": [
+                  "taskId",
+                  "timestamp"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workflow/collaboration/jobs/group": {
+      "put": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "assignJobGroup",
+        "summary": "assignJobGroup",
+        "description": "Requires workflow creation permission (wfCreateJobFunction). Supply the timestamp returned by the latest read, in epoch milliseconds, for optimistic locking. ",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "jobId": {
+                    "type": "number"
+                  },
+                  "groupId": {
+                    "type": "number"
+                  },
+                  "timestamp": {
+                    "type": "integer",
+                    "format": "int64"
+                  }
+                },
+                "required": [
+                  "jobId",
+                  "groupId",
+                  "timestamp"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "removeJobGroup",
+        "summary": "removeJobGroup",
+        "description": "Requires workflow creation permission (wfCreateJobFunction). Supply the timestamp returned by the latest read, in epoch milliseconds, for optimistic locking. ",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "timestamp",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ]
+      }
+    },
+    "/workflow/collaboration/conversation": {
+      "get": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "getConversation",
+        "summary": "getConversation",
+        "description": "Requires authentication. ",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowConversationCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "addComment",
+        "summary": "addComment",
+        "description": "Requires authentication. Author comes from the authenticated session. Saves an immutable message and notifications for distinct previous authors, excluding this author, in one transaction. ",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowConversationCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "jobId": {
+                    "type": "number"
+                  },
+                  "comment": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "jobId",
+                  "comment"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notification/preferences": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "getPreferences",
+        "summary": "Get notification preferences",
+        "description": "Requires authentication. Returns preferences of the authenticated user. Missing preferences default to enabled. System notifications are always enabled.",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferencesResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "savePreferences",
+        "summary": "Save notification preferences",
+        "description": "Requires authentication. Updates only the authenticated user. Both optional-group booleans are required. System notifications cannot be disabled. Existing notifications are retained.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "komentarWf",
+                  "obecnyChat"
+                ],
+                "properties": {
+                  "komentarWf": {
+                    "type": "boolean"
+                  },
+                  "obecnyChat": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferencesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notification": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "getNotifications",
+        "summary": "getNotifications",
+        "description": "Requires authentication. Operates only on the authenticated recipient. Optional state and group filters can be combined; omit group to return all groups.",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "UNREAD",
+                "READ"
+              ]
+            }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "description": "Select one notification group; omit to return all groups.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "komentarWf",
+                "obecnyChat",
+                "system"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/notification/unread": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "getUnreadCount",
+        "summary": "getUnreadCount",
+        "description": "Requires authentication. Operates only on the authenticated recipient. ",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegerCollaborationResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notification/read": {
+      "put": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "markRead",
+        "summary": "markRead",
+        "description": "Requires authentication. Operates only on the authenticated recipient. ",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BooleanCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "id"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notification/readAll": {
+      "put": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "markAllRead",
+        "summary": "markAllRead",
+        "description": "Requires authentication. Marks unread notifications belonging to the authenticated recipient as read. Optional group restricts the update to one notification group; omit to mark all groups. Returns the number of updated notifications.",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegerCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "komentarWf",
+                "obecnyChat",
+                "system"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/chat": {
+      "get": {
+        "tags": [
+          "Chat"
+        ],
+        "operationId": "getMessages",
+        "summary": "Get general chat messages",
+        "description": "Requires authentication. Without a cursor returns the latest messages. beforeId selects the preceding page; afterId selects the next new messages. Cursors are exclusive and mutually exclusive. Every page is ordered by ascending ID. An empty page means no more messages in that direction.",
+        "parameters": [
+          {
+            "name": "afterId",
+            "in": "query",
+            "required": false,
+            "description": "Fetch messages with IDs greater than this cursor, oldest first. Cannot be combined with beforeId.",
+            "schema": {
+              "type": "number",
+              "multipleOf": 1,
+              "minimum": 0
+            }
+          },
+          {
+            "name": "beforeId",
+            "in": "query",
+            "required": false,
+            "description": "Fetch the latest messages with IDs smaller than this cursor. Cannot be combined with afterId.",
+            "schema": {
+              "type": "number",
+              "multipleOf": 1,
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowConversationCollaborationResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Chat"
+        ],
+        "operationId": "addMessage",
+        "summary": "Post a general chat message",
+        "description": "Requires authentication. Author is taken from the authenticated session. Notifies all other users. Messages cannot be edited.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "comment"
+                ],
+                "properties": {
+                  "comment": {
+                    "type": "string",
+                    "description": "Nonblank message text."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowConversationCollaborationResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workflow/collaboration/milestones": {
+      "get": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "getMilestones",
+        "summary": "List milestones or retrieve one milestone by ID",
+        "description": "Requires authentication. Returns an application error for an unknown ID.",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowMilestoneCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "addMilestone",
+        "summary": "Create a workflow milestone",
+        "description": "Requires workflow creation permission (wfCreateJobFunction). ",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowMilestoneCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000,
+                    "description": "Required nonblank milestone name."
+                  },
+                  "hint": {
+                    "type": "string"
+                  },
+                  "dueDate": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true,
+                    "description": "Optional calendar deadline, YYYY-MM-DD. Omit or leave blank to clear it on update."
+                  }
+                },
+                "required": [
+                  "label"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "updateMilestone",
+        "summary": "Update a workflow milestone",
+        "description": "Requires workflow creation permission (wfCreateJobFunction). Supply the timestamp returned by the latest read, in epoch milliseconds, for optimistic locking. Use the milestone timestamp. Omitting hint or dueDate clears that field.",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowMilestoneCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "number"
+                  },
+                  "timestamp": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000,
+                    "description": "Required nonblank milestone name."
+                  },
+                  "hint": {
+                    "type": "string"
+                  },
+                  "dueDate": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true,
+                    "description": "Optional calendar deadline, YYYY-MM-DD. Omit or leave blank to clear it on update."
+                  }
+                },
+                "required": [
+                  "id",
+                  "timestamp",
+                  "label"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "deleteMilestone",
+        "summary": "Delete an unused milestone",
+        "description": "Requires workflow creation permission (wfCreateJobFunction). Deletion is rejected if the item is used by a workflow job. Returns response.status = -1 and a readable errorMessage explaining that the item is in use. The item, its assignments, group memberships and job timestamps remain unchanged. Remove all job assignments before deleting.",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowMilestoneCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ]
+      }
+    },
+    "/workflow/collaboration/milestones/jobs": {
+      "get": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "getMilestoneJobs",
+        "summary": "List jobs belonging to a milestone",
+        "description": "Requires authentication. Returns jobs ordered by ID; an existing milestone with no jobs returns an empty data array. Unknown milestone IDs return an application error.",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "milestoneId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ]
+      }
+    },
+    "/workflow/collaboration/jobs/milestone": {
+      "put": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "assignJobMilestone",
+        "summary": "Assign or replace the sole milestone of a job",
+        "description": "Requires workflow creation permission (wfCreateJobFunction). Supply the timestamp returned by the latest read, in epoch milliseconds, for optimistic locking. Use the job timestamp, not the milestone timestamp. Returns the updated job with its new timestamp and milestoneId. Unknown job or milestone IDs return an application error.",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "jobId": {
+                    "type": "number"
+                  },
+                  "milestoneId": {
+                    "type": "number"
+                  },
+                  "timestamp": {
+                    "type": "integer",
+                    "format": "int64"
+                  }
+                },
+                "required": [
+                  "jobId",
+                  "milestoneId",
+                  "timestamp"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "removeJobMilestone",
+        "summary": "Remove the milestone assignment from a job",
+        "description": "Requires workflow creation permission (wfCreateJobFunction). Supply the timestamp returned by the latest read, in epoch milliseconds, for optimistic locking. Use the job timestamp. Returns the updated job with milestoneId set to null and a new timestamp.",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "timestamp",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "Workflow collaboration"
+        ],
+        "operationId": "getJobMilestone",
+        "summary": "Get the milestone assigned to a job",
+        "description": "Requires authentication. Returns zero or one milestone in response.data; an existing job without a milestone returns an empty array. Unknown job IDs return an application error.",
+        "responses": {
+          "default": {
+            "description": "ProArc response; inspect response.status for application errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowMilestoneCollaborationResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -12621,17 +14238,153 @@
       }
     },
     "schemas": {
+      "NotificationPreferences": {
+        "type": "object",
+        "properties": {
+          "komentarWf": {
+            "type": "boolean",
+            "default": true
+          },
+          "obecnyChat": {
+            "type": "boolean",
+            "default": true
+          },
+          "system": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "readOnly": true,
+            "default": true
+          }
+        }
+      },
+      "NotificationPreferencesResponse": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CollaborationResponseMetadata"
+              }
+            ],
+            "properties": {
+              "data": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/NotificationPreferences"
+                }
+              }
+            }
+          }
+        }
+      },
+      "UserDirectoryEntry": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "forename": {
+            "type": "string",
+            "nullable": true
+          },
+          "surname": {
+            "type": "string",
+            "nullable": true
+          },
+          "organization": {
+            "type": "string",
+            "nullable": true,
+            "description": "Organization of the author; may be unassigned."
+          }
+        }
+      },
+      "UserDirectoryResponse": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CollaborationResponseMetadata"
+              }
+            ],
+            "properties": {
+              "data": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/UserDirectoryEntry"
+                }
+              }
+            }
+          }
+        }
+      },
       "ArchivInfo": {
         "type": "object",
         "description": "Latest archive submission persisted as archivInfo in RELS-EXT. Replaced on a new upload; no history, credentials or signed upload URLs.",
         "properties": {
-          "provider": {"type": "string"}, "endpoint": {"type": "string"}, "group": {"type": "string"},
-          "operationId": {"type": "string"}, "packageId": {"type": "string"}, "previousPackageId": {"type": "string"},
-          "version": {"type": "integer", "format": "int32"},
-          "state": {"type": "string", "enum": ["REGISTERING", "UPLOADING", "UPLOADED", "STORED", "FAILED"]},
-          "integrityStatus": {"type": "string"}, "uploadStatus": {"type": "string"},
-          "submittedAt": {"type": "string"}, "storedAt": {"type": "string"}, "catalogId": {"type": "string"},
-          "catalogState": {"type": "string", "enum": ["PENDING", "DONE"]}
+          "provider": {
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "operationId": {
+            "type": "string"
+          },
+          "packageId": {
+            "type": "string"
+          },
+          "previousPackageId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "REGISTERING",
+              "UPLOADING",
+              "UPLOADED",
+              "STORED",
+              "FAILED"
+            ]
+          },
+          "integrityStatus": {
+            "type": "string"
+          },
+          "uploadStatus": {
+            "type": "string"
+          },
+          "submittedAt": {
+            "type": "string"
+          },
+          "storedAt": {
+            "type": "string"
+          },
+          "catalogId": {
+            "type": "string"
+          },
+          "catalogState": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "DONE"
+            ]
+          }
         }
       },
       "ApplicationInfo": {
@@ -12664,7 +14417,10 @@
           "loginType": {
             "type": "string",
             "description": "Configured login method.",
-            "enum": ["proarc", "keycloak"]
+            "enum": [
+              "proarc",
+              "keycloak"
+            ]
           },
           "version": {
             "type": "string"
@@ -17092,21 +18848,12 @@
             "type": "integer",
             "format": "int32"
           },
-          "krameriusInstanceId": {
-            "type": "string"
-          },
           "timestamp": {
             "type": "integer",
             "format": "int64"
           },
-          "editor": {
-            "type": "string"
-          },
           "model": {
             "type": "string"
-          },
-          "data": {
-            "type": "object"
           },
           "content": {
             "type": "string"
@@ -17114,15 +18861,21 @@
           "ignoreValidation": {
             "type": "boolean"
           },
-          "parentHandler": {
-            "$ref": "#/components/schemas/DigitalObjectHandler"
-          },
           "standard": {
             "type": "string"
           },
           "worfklowJobId": {
             "type": "integer",
             "format": "int64"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "editorId": {
+            "type": "string"
+          },
+          "jsonData": {
+            "type": "object"
           }
         }
       },
@@ -17364,7 +19117,9 @@
       "SearchViewItem": {
         "type": "object",
         "properties": {
-          "archivInfo": {"$ref": "#/components/schemas/ArchivInfo"},
+          "archivInfo": {
+            "$ref": "#/components/schemas/ArchivInfo"
+          },
           "pid": {
             "type": "string"
           },
@@ -17460,7 +19215,9 @@
           "typeOfResource": {
             "type": "array",
             "description": "Root MODS resource types, indexed only for NDK multipart documents and their volumes.",
-            "items": { "type": "string" }
+            "items": {
+              "type": "string"
+            }
           },
           "descriptionStandard": {
             "type": "string"
@@ -17552,9 +19309,6 @@
             "type": "integer",
             "format": "int32"
           },
-          "krameriusInstanceId": {
-            "type": "string"
-          },
           "model": {
             "type": "string"
           },
@@ -17571,6 +19325,9 @@
           "status": {
             "type": "integer",
             "format": "int32"
+          },
+          "instance": {
+            "type": "string"
           }
         }
       },
@@ -17663,7 +19420,9 @@
       "AtmItem": {
         "type": "object",
         "properties": {
-          "archivInfo": {"$ref": "#/components/schemas/ArchivInfo"},
+          "archivInfo": {
+            "$ref": "#/components/schemas/ArchivInfo"
+          },
           "pid": {
             "type": "string"
           },
@@ -18650,7 +20409,9 @@
           },
           "actions": {
             "type": "array",
-            "items": {"type": "string"},
+            "items": {
+              "type": "string"
+            },
             "description": "Contains bagit_upload_cesnet when export.ltpCesnet.enable=true and the current user may prepare batches."
           },
           "states": {
@@ -18667,11 +20428,42 @@
       "ImportCesnetResult": {
         "type": "object",
         "properties": {
-          "folderPath": {"type": "string"},
-          "batchId": {"type": "integer", "format": "int32", "nullable": true},
-          "error": {"type": "string", "nullable": true},
-          "confirmationRequired": {"type": "boolean"},
-          "warnings": {"type": "array", "items": {"type": "object", "properties": {"pid": {"type": "string"}, "packageId": {"type": "string", "nullable": true}, "state": {"type": "string"}, "message": {"type": "string"}}}}
+          "folderPath": {
+            "type": "string"
+          },
+          "batchId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "error": {
+            "type": "string",
+            "nullable": true
+          },
+          "confirmationRequired": {
+            "type": "boolean"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "pid": {
+                  "type": "string"
+                },
+                "packageId": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "state": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          }
         }
       },
       "ImportResult": {
@@ -19017,12 +20809,129 @@
           },
           "deviceLabel": {
             "type": "string"
+          },
+          "closed": {
+            "type": "boolean",
+            "readOnly": true
+          },
+          "finished": {
+            "type": "boolean",
+            "readOnly": true
+          },
+          "stateAsString": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "FINISHED",
+              "CANCELED"
+            ]
+          },
+          "taskDoneId": {
+            "type": "string",
+            "readOnly": true,
+            "description": "Profile identifier (for example task.scan) of the FINISHED task with the highest database ID. Alias of taskName; omitted when no task is finished."
+          },
+          "taskDoneLabel": {
+            "type": "string",
+            "readOnly": true,
+            "description": "Localized label of taskDoneId. Alias of taskLabel; omitted when no task is finished."
+          },
+          "assigneeUserId": {
+            "type": "number",
+            "nullable": true,
+            "readOnly": true,
+            "description": "User assigned to the current task identified by nextTaskRecordId. Empty when there is no eligible STARTED/READY task or the task has no assigned user. Independent of job ownerId and the completion user. Change through PUT /workflow/collaboration/tasks/user using taskId, userId and the task timestamp."
+          },
+          "assigneeGroupId": {
+            "type": "number",
+            "nullable": true,
+            "readOnly": true,
+            "description": "Group assigned to the current task identified by nextTaskRecordId. Empty when there is no eligible STARTED/READY task or the task has no assigned group. Independent of job groupId. Change through PUT /workflow/collaboration/tasks/group using taskId, groupId and the task timestamp."
+          },
+          "nextTaskRecordId": {
+            "type": "number",
+            "description": "Database ID of the current task. Omitted when no eligible task exists."
+          },
+          "nextTaskId": {
+            "type": "string",
+            "readOnly": true,
+            "description": "Profile identifier (for example task.scan) of the task currently on turn: STARTED takes precedence over READY, then lowest workflow order (missing order last), then lowest database ID. WAITING, FINISHED and CANCELED tasks are excluded. Omitted when no eligible task exists."
+          },
+          "nextTaskLabel": {
+            "type": "string",
+            "readOnly": true,
+            "description": "Localized label of nextTaskId, falling back to the profile identifier when no title is available. Omitted when no eligible task exists."
+          },
+          "taskDoneHint": {
+            "type": "string",
+            "readOnly": true,
+            "description": "Localized hint of the completed task, matching taskHint. Omitted when no task is finished or no hint is available."
+          },
+          "taskDoneDate": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true,
+            "description": "Timestamp of the completed task. Alias of taskDate; omitted when no task is finished."
+          },
+          "taskDoneUserId": {
+            "type": "string",
+            "readOnly": true,
+            "description": "User identifier of the completed task. Alias of taskUser; omitted when unavailable."
+          },
+          "taskDoneUsername": {
+            "type": "string",
+            "readOnly": true,
+            "description": "Username of the completed task. Alias of taskUsername; omitted when unavailable."
+          },
+          "nextTaskHint": {
+            "type": "string",
+            "readOnly": true,
+            "description": "Localized hint of nextTaskId, resolved in the same way as taskHint. Omitted when no eligible task exists or the profile has no hint."
+          },
+          "labelIds": {
+            "type": "array",
+            "readOnly": true,
+            "items": {
+              "type": "number"
+            }
+          },
+          "labels": {
+            "type": "array",
+            "readOnly": true,
+            "items": {
+              "$ref": "#/components/schemas/WorkflowLabel"
+            }
+          },
+          "groupLabel": {
+            "type": "string",
+            "readOnly": true,
+            "nullable": true
+          },
+          "milestoneLabel": {
+            "type": "string",
+            "readOnly": true,
+            "nullable": true
+          },
+          "groupId": {
+            "type": "number",
+            "nullable": true,
+            "description": "Optional workflow group ID; a job has at most one group."
+          },
+          "milestoneId": {
+            "type": "number",
+            "nullable": true,
+            "description": "Optional workflow milestone ID; a job has at most one milestone. Change it through /workflow/collaboration/jobs/milestone; ordinary job edits preserve the assignment."
           }
         }
       },
-      "TaskView": {
+      "Task": {
         "type": "object",
         "properties": {
+          "assigneeUserId": {
+            "type": "number",
+            "nullable": true,
+            "description": "Assigned user; change through /workflow/collaboration/tasks/user."
+          },
           "created": {
             "type": "string",
             "format": "date-time"
@@ -19037,7 +20946,74 @@
             "type": "string"
           },
           "ownerId": {
+            "type": "number",
+            "nullable": true,
+            "readOnly": true,
+            "description": "User who completed the task. Set from the authenticated user on transition to FINISHED; preserved during edits, cleared when reopened. Historical values may reflect the former assignee."
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "WAITING",
+              "READY",
+              "STARTED",
+              "FINISHED",
+              "CANCELED"
+            ]
+          },
+          "profileName": {
+            "type": "string"
+          },
+          "order": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "assigneeGroupId": {
             "type": "number"
+          },
+          "closed": {
+            "type": "boolean",
+            "readOnly": true
+          }
+        }
+      },
+      "TaskView": {
+        "type": "object",
+        "properties": {
+          "assigneeUserId": {
+            "type": "number",
+            "nullable": true,
+            "description": "Assigned user; change through /workflow/collaboration/tasks/user."
+          },
+          "assigneeGroupId": {
+            "type": "number"
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "number"
+          },
+          "jobId": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string"
+          },
+          "ownerId": {
+            "type": "number",
+            "nullable": true,
+            "readOnly": true,
+            "description": "User who completed the task. Set from the authenticated user on transition to FINISHED; preserved during edits, cleared when reopened. Historical values may reflect the former assignee."
           },
           "priority": {
             "type": "integer",
@@ -19085,6 +21061,10 @@
           "timestamp": {
             "type": "integer",
             "format": "int64"
+          },
+          "closed": {
+            "type": "boolean",
+            "readOnly": true
           }
         }
       },
@@ -19281,6 +21261,41 @@
           },
           "value": {
             "type": "string"
+          },
+          "taskProfileName": {
+            "type": "string"
+          },
+          "valueTypeAsString": {
+            "type": "string",
+            "enum": [
+              "STRING",
+              "NUMBER",
+              "DATETIME"
+            ]
+          },
+          "valueString": {
+            "type": "string"
+          },
+          "valueNumber": {
+            "type": "number"
+          },
+          "valueDateTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "valueAsObject": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "profile": {
+            "type": "object",
+            "description": "Workflow parameter profile definition."
           }
         }
       },
@@ -19339,6 +21354,15 @@
       "TaskUpdate": {
         "type": "object",
         "properties": {
+          "assigneeUserId": {
+            "type": "number",
+            "nullable": true,
+            "description": "Assigned user; change through /workflow/collaboration/tasks/user."
+          },
+          "assigneeGroupId": {
+            "type": "number",
+            "readOnly": true
+          },
           "created": {
             "type": "string",
             "format": "date-time"
@@ -19353,7 +21377,10 @@
             "type": "string"
           },
           "ownerId": {
-            "type": "number"
+            "type": "number",
+            "nullable": true,
+            "readOnly": true,
+            "description": "User who completed the task. Set from the authenticated user on transition to FINISHED; preserved during edits, cleared when reopened. Historical values may reflect the former assignee."
           },
           "priority": {
             "type": "integer",
@@ -19385,6 +21412,10 @@
             "additionalProperties": {
               "type": "object"
             }
+          },
+          "closed": {
+            "type": "boolean",
+            "readOnly": true
           }
         }
       },
@@ -19411,6 +21442,8 @@
             ]
           },
           "ownerId": {
+            "readOnly": true,
+            "description": "Ignored on input; completion user is taken from the authenticated session.",
             "type": "number"
           },
           "priority": {
@@ -20709,6 +22742,793 @@
           },
           "error": {
             "type": "string"
+          }
+        }
+      },
+      "Job": {
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "number",
+            "xml": {
+              "attribute": true
+            }
+          },
+          "financed": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "ownerId": {
+            "type": "number"
+          },
+          "parentId": {
+            "type": "number"
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "profileName": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "FINISHED",
+              "CANCELED"
+            ]
+          },
+          "model": {
+            "type": "string"
+          },
+          "modified": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "groupId": {
+            "type": "number",
+            "nullable": true,
+            "description": "Optional workflow group ID; a job has at most one group."
+          },
+          "stateAsString": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "FINISHED",
+              "CANCELED"
+            ]
+          },
+          "finished": {
+            "type": "boolean"
+          },
+          "closed": {
+            "type": "boolean"
+          },
+          "milestoneId": {
+            "type": "number",
+            "nullable": true,
+            "description": "Optional workflow milestone ID; a job has at most one milestone. Change it through /workflow/collaboration/jobs/milestone; ordinary job edits preserve the assignment."
+          }
+        }
+      },
+      "WorkflowUserGroup": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "modified": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "label": {
+            "type": "string"
+          },
+          "hint": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "WorkflowLabel": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "modified": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "label": {
+            "type": "string"
+          },
+          "hint": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          }
+        }
+      },
+      "WorkflowConversation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "jobId": {
+            "type": "number",
+            "nullable": true
+          },
+          "userId": {
+            "type": "integer"
+          }
+        }
+      },
+      "Notification": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "UNREAD",
+              "READ"
+            ]
+          },
+          "group": {
+            "type": "string",
+            "enum": [
+              "komentarWf",
+              "obecnyChat",
+              "system"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "jobId": {
+            "nullable": true,
+            "type": "number"
+          },
+          "userId": {
+            "type": "integer"
+          },
+          "conversationId": {
+            "nullable": true,
+            "type": "number"
+          }
+        }
+      },
+      "Integer": {
+        "type": "integer"
+      },
+      "Boolean": {
+        "type": "boolean"
+      },
+      "WorkflowUserGroupCollaborationResponse": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CollaborationResponseMetadata"
+              }
+            ],
+            "properties": {
+              "data": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/WorkflowUserGroup"
+                }
+              }
+            }
+          }
+        }
+      },
+      "IntegerCollaborationResponse": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CollaborationResponseMetadata"
+              }
+            ],
+            "properties": {
+              "data": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "WorkflowLabelCollaborationResponse": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CollaborationResponseMetadata"
+              }
+            ],
+            "properties": {
+              "data": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/WorkflowLabel"
+                }
+              }
+            }
+          }
+        }
+      },
+      "TaskCollaborationResponse": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CollaborationResponseMetadata"
+              }
+            ],
+            "properties": {
+              "data": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          }
+        }
+      },
+      "JobCollaborationResponse": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CollaborationResponseMetadata"
+              }
+            ],
+            "properties": {
+              "data": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          }
+        }
+      },
+      "WorkflowConversationCollaborationResponse": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CollaborationResponseMetadata"
+              }
+            ],
+            "properties": {
+              "data": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/WorkflowConversation"
+                }
+              }
+            }
+          }
+        }
+      },
+      "NotificationCollaborationResponse": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CollaborationResponseMetadata"
+              }
+            ],
+            "properties": {
+              "data": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Notification"
+                }
+              }
+            }
+          }
+        }
+      },
+      "BooleanCollaborationResponse": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CollaborationResponseMetadata"
+              }
+            ],
+            "properties": {
+              "data": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Boolean"
+                }
+              }
+            }
+          }
+        }
+      },
+      "CollaborationResponseMetadata": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startRow": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "endRow": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalRows": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "errorMessage": {
+            "type": "string"
+          },
+          "errorStackTrace": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/ErrorMessage"
+              }
+            }
+          },
+          "dataAsError": {
+            "type": "string"
+          }
+        }
+      },
+      "WorkflowJobResponse": {
+        "type": "object",
+        "description": "ProArc JSON response envelope. The response.data array contains JobView records on success; workflow failures use a negative response.status and return error text in response.dataAsError and response.errorMessage.",
+        "properties": {
+          "response": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "startRow": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "endRow": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "totalRows": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "data": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              },
+              "errorMessage": {
+                "type": "string"
+              },
+              "errorStackTrace": {
+                "type": "string"
+              },
+              "errors": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ErrorMessage"
+                  }
+                }
+              },
+              "dataAsError": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "WorkflowTaskResponse": {
+        "type": "object",
+        "description": "ProArc JSON response envelope. The response.data array contains TaskView records on success; workflow failures use a negative response.status and return error text in response.dataAsError and response.errorMessage.",
+        "properties": {
+          "response": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "startRow": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "endRow": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "totalRows": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "data": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TaskView"
+                }
+              },
+              "errorMessage": {
+                "type": "string"
+              },
+              "errorStackTrace": {
+                "type": "string"
+              },
+              "errors": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ErrorMessage"
+                  }
+                }
+              },
+              "dataAsError": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "WorkflowMaterialResponse": {
+        "type": "object",
+        "description": "ProArc JSON response envelope. The response.data array contains MaterialView records on success; workflow failures use a negative response.status and return error text in response.dataAsError and response.errorMessage.",
+        "properties": {
+          "response": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "startRow": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "endRow": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "totalRows": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "data": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MaterialView"
+                }
+              },
+              "errorMessage": {
+                "type": "string"
+              },
+              "errorStackTrace": {
+                "type": "string"
+              },
+              "errors": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ErrorMessage"
+                  }
+                }
+              },
+              "dataAsError": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "WorkflowMetadataResponse": {
+        "type": "object",
+        "description": "ProArc JSON response envelope. The response.data array contains DescriptionMetadataObject records on success; workflow failures use a negative response.status and return error text in response.dataAsError and response.errorMessage.",
+        "properties": {
+          "response": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "startRow": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "endRow": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "totalRows": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "data": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/DescriptionMetadataObject"
+                }
+              },
+              "errorMessage": {
+                "type": "string"
+              },
+              "errorStackTrace": {
+                "type": "string"
+              },
+              "errors": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ErrorMessage"
+                  }
+                }
+              },
+              "dataAsError": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "WorkflowStringRecordResponse": {
+        "type": "object",
+        "properties": {
+          "record": {
+            "$ref": "#/components/schemas/StringRecord"
+          }
+        }
+      },
+      "WorkflowParameterResponse": {
+        "type": "object",
+        "description": "ProArc JSON response envelope. The response.data array contains TaskParameterView records on success; workflow failures use a negative response.status and return error text in response.dataAsError and response.errorMessage.",
+        "properties": {
+          "response": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "startRow": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "endRow": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "totalRows": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "data": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TaskParameterView"
+                }
+              },
+              "errorMessage": {
+                "type": "string"
+              },
+              "errorStackTrace": {
+                "type": "string"
+              },
+              "errors": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ErrorMessage"
+                  }
+                }
+              },
+              "dataAsError": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "WorkflowProfileResponse": {
+        "type": "object",
+        "description": "ProArc JSON response envelope. The response.data array contains JobDefinitionView records on success; workflow failures use a negative response.status and return error text in response.dataAsError and response.errorMessage.",
+        "properties": {
+          "response": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "startRow": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "endRow": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "totalRows": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "data": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JobDefinitionView"
+                }
+              },
+              "errorMessage": {
+                "type": "string"
+              },
+              "errorStackTrace": {
+                "type": "string"
+              },
+              "errors": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ErrorMessage"
+                  }
+                }
+              },
+              "dataAsError": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "WorkflowMilestone": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "modified": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "hint": {
+            "type": "string",
+            "nullable": true
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "example": "2027-01-31",
+            "description": "Optional calendar deadline."
+          }
+        }
+      },
+      "WorkflowMilestoneCollaborationResponse": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CollaborationResponseMetadata"
+              }
+            ],
+            "properties": {
+              "data": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/WorkflowMilestone"
+                },
+                "description": "Array of milestones; job lookup returns zero or one item."
+              }
+            }
           }
         }
       }

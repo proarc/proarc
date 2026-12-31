@@ -42,6 +42,16 @@ public interface DaoFactory {
 
     WorkflowTaskDao createWorkflowTaskDao();
 
+    WorkflowUserGroupDao createWorkflowUserGroupDao();
+
+    WorkflowLabelDao createWorkflowLabelDao();
+
+    WorkflowMilestoneDao createWorkflowMilestoneDao();
+
+    WorkflowConversationDao createWorkflowConversationDao();
+
+    NotificationDao createNotificationDao();
+
     void init();
 
 }

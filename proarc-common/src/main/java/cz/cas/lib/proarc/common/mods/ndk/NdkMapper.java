@@ -23,6 +23,7 @@ import cz.cas.lib.proarc.common.object.DigitalObjectHandler;
 import cz.cas.lib.proarc.common.object.K4Plugin;
 import cz.cas.lib.proarc.common.object.chronicle.ChronicleMapperFactory;
 import cz.cas.lib.proarc.common.object.collectionOfClippings.CollectionOfClippingsMapperFactory;
+import cz.cas.lib.proarc.common.object.collectionOfClippings.CollectionOfClippingsPlugin;
 import cz.cas.lib.proarc.common.object.emods.BornDigitalModsMapperFactory;
 import cz.cas.lib.proarc.common.object.graphic.GraphicMapperFactory;
 import cz.cas.lib.proarc.common.object.graphic.GraphicPlugin;
@@ -125,7 +126,9 @@ public abstract class NdkMapper {
                     || NdkClippingPlugin.MODEL_CLIPPING_DIRECTORY.equals(modelId)
                     || NdkClippingPlugin.MODEL_CLIPPING_UNIT.equals(modelId)
                     || NdkClippingPlugin.MODEL_CLIPPING_INDEX.equals(modelId)
-                    || NdkClippingPlugin.MODEL_CARD_INDEX.equals(modelId));
+                    || NdkClippingPlugin.MODEL_CARD_INDEX.equals(modelId)
+                    || CollectionOfClippingsPlugin.MODEL_COLLECTION_OF_CLIPPINGS_TITLE.equals(modelId)
+                    || CollectionOfClippingsPlugin.MODEL_COLLECTION_OF_CLIPPINGS_VOLUME.equals(modelId));
     }
 
     private static boolean isGraphicModel(String modelId) {

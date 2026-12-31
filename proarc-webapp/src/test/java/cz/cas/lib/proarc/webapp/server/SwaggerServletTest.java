@@ -30,6 +30,27 @@ class SwaggerServletTest {
         assertEquals("proarc", spec.getString("x-proarc-authentication-mode"));
     }
 
+    @Test
+    void milestoneContractsArePreservedInBothAuthenticationModes() throws Exception {
+        JSONObject original = load();
+        for (boolean keycloak : new boolean[]{true, false}) {
+            JSONObject filtered = SwaggerServlet.forAuthenticationMode(load(), keycloak);
+            for (String path : new String[]{"/workflow/collaboration/milestones",
+                    "/workflow/collaboration/milestones/jobs", "/workflow/collaboration/jobs/milestone"}) {
+                assertTrue(original.getJSONObject("paths").getJSONObject(path)
+                        .similar(filtered.getJSONObject("paths").getJSONObject(path)), path);
+                for (String verb : filtered.getJSONObject("paths").getJSONObject(path).keySet()) {
+                    assertFalse(filtered.getJSONObject("paths").getJSONObject(path).getJSONObject(verb).has("security"),
+                            "Milestone operations must inherit the configured authentication mode.");
+                }
+            }
+            for (String schema : new String[]{"WorkflowMilestone", "WorkflowMilestoneCollaborationResponse", "Job", "JobView"}) {
+                assertTrue(original.getJSONObject("components").getJSONObject("schemas").getJSONObject(schema)
+                        .similar(filtered.getJSONObject("components").getJSONObject("schemas").getJSONObject(schema)), schema);
+            }
+        }
+    }
+
     private JSONObject load() throws Exception {
         try (var stream = getClass().getClassLoader()
                 .getResourceAsStream("cz/cas/lib/proarc/webapp/server/rest/proarc_openapi.json")) {

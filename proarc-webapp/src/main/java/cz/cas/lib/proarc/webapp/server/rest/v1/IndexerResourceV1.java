@@ -81,6 +81,9 @@ public class IndexerResourceV1 {
 
     private static final Logger LOG = Logger.getLogger(IndexerResourceV1.class.getName());
 
+    // Shared by all request-scoped resources, including API v2.
+    private static final IndexingProcessGuard INDEXING_GUARD = new IndexingProcessGuard();
+
     private final AppConfiguration appConfiguration;
     private final AkubraConfiguration akubraConfiguration;
     private final Request httpRequest;
@@ -133,29 +136,31 @@ public class IndexerResourceV1 {
             throw new UnsupportedOperationException("This function is possible only with AKUBRA storage. / Funkce je dostupná jen s uložištěm AKUBRA.");
         }
 
-        BatchParams params = new BatchParams(Collections.singletonList("INDEXACE OBJEKTŮ"));
-        Batch batch = BatchUtils.addNewBatch(this.importManager, Collections.singletonList("INDEXACE OBJEKTŮ"), user, Batch.INTERNAL_INDEX_OBJECTS_TO_SOLR, Batch.State.INTERNAL_RUNNING, Batch.State.INTERNAL_FAILED, false, params);
+        return INDEXING_GUARD.run(() -> {
+            BatchParams params = new BatchParams(Collections.singletonList("INDEXACE OBJEKTŮ"));
+            Batch batch = BatchUtils.addNewBatch(this.importManager, Collections.singletonList("INDEXACE OBJEKTŮ"), user, Batch.INTERNAL_INDEX_OBJECTS_TO_SOLR, Batch.State.INTERNAL_RUNNING, Batch.State.INTERNAL_FAILED, false, params);
 
-        try {
-            String objectStorePath = this.akubraConfiguration.getObjectStorePath();
-            String datastreamStorePath = this.akubraConfiguration.getDatastreamStorePath();
+            try {
+                String objectStorePath = this.akubraConfiguration.getObjectStorePath();
+                String datastreamStorePath = this.akubraConfiguration.getDatastreamStorePath();
 
-            String searchSolrHost = this.akubraConfiguration.getSolrSearchHost();
-            SolrClient solrClient = new ConcurrentUpdateSolrClient.Builder(searchSolrHost).withQueueSize(100).build();
-            SolrObjectFeeder feeder = new SolrObjectFeeder(solrClient);
+                String searchSolrHost = this.akubraConfiguration.getSolrSearchHost();
+                SolrClient solrClient = new ConcurrentUpdateSolrClient.Builder(searchSolrHost).withQueueSize(100).build();
+                SolrObjectFeeder feeder = new SolrObjectFeeder(solrClient);
 
-            feeder.deleteProcessingIndex();
-            feeder.commit();
-            //processRoot(feeder, datastreamStorePath, false);
-            processRoot(feeder, objectStorePath, true);
-            processParentPid(feeder, objectStorePath);
+                feeder.deleteProcessingIndex();
+                feeder.commit();
+                //processRoot(feeder, datastreamStorePath, false);
+                processRoot(feeder, objectStorePath, true);
+                processParentPid(feeder, objectStorePath);
 
-            BatchUtils.finishedSuccessfully(this.importManager, batch, batch.getFolder(), null, Batch.State.INTERNAL_DONE);
-            return returnFunctionSuccess();
-        } catch (Exception ex) {
-            BatchUtils.finishedWithError(this.importManager, batch, batch.getFolder(), BatchManager.toString(ex), Batch.State.INTERNAL_FAILED);
-            throw ex;
-        }
+                BatchUtils.finishedSuccessfully(this.importManager, batch, batch.getFolder(), null, Batch.State.INTERNAL_DONE);
+                return returnFunctionSuccess();
+            } catch (Exception ex) {
+                BatchUtils.finishedWithError(this.importManager, batch, batch.getFolder(), BatchManager.toString(ex), Batch.State.INTERNAL_FAILED);
+                throw ex;
+            }
+        });
     }
 
     @POST
@@ -169,24 +174,26 @@ public class IndexerResourceV1 {
             throw new UnsupportedOperationException("This function is possible only with AKUBRA storage. / Funkce je dostupná jen s uložištěm AKUBRA.");
         }
 
-        BatchParams params = new BatchParams(Collections.singletonList("INDEXACE NADŘAZENÝCH OBJEKTŮ"));
-        Batch batch = BatchUtils.addNewBatch(this.importManager, Collections.singletonList("INDEXACE NADŘAZENÝCH OBJEKTŮ"), user, Batch.INTERNAL_INDEX_PARENTS_TO_SOLR, Batch.State.INTERNAL_RUNNING, Batch.State.INTERNAL_FAILED, false, params);
+        return INDEXING_GUARD.run(() -> {
+            BatchParams params = new BatchParams(Collections.singletonList("INDEXACE NADŘAZENÝCH OBJEKTŮ"));
+            Batch batch = BatchUtils.addNewBatch(this.importManager, Collections.singletonList("INDEXACE NADŘAZENÝCH OBJEKTŮ"), user, Batch.INTERNAL_INDEX_PARENTS_TO_SOLR, Batch.State.INTERNAL_RUNNING, Batch.State.INTERNAL_FAILED, false, params);
 
-        try {
-            String objectStorePath = this.akubraConfiguration.getObjectStorePath();
+            try {
+                String objectStorePath = this.akubraConfiguration.getObjectStorePath();
 
-            String searchSolrHost = this.akubraConfiguration.getSolrSearchHost();
-            SolrClient solrClient = new ConcurrentUpdateSolrClient.Builder(searchSolrHost).withQueueSize(100).build();
-            SolrObjectFeeder feeder = new SolrObjectFeeder(solrClient);
+                String searchSolrHost = this.akubraConfiguration.getSolrSearchHost();
+                SolrClient solrClient = new ConcurrentUpdateSolrClient.Builder(searchSolrHost).withQueueSize(100).build();
+                SolrObjectFeeder feeder = new SolrObjectFeeder(solrClient);
 
-            processParentPid(feeder, objectStorePath);
+                processParentPid(feeder, objectStorePath);
 
-            BatchUtils.finishedSuccessfully(this.importManager, batch, batch.getFolder(), null, Batch.State.INTERNAL_DONE);
-            return returnFunctionSuccess();
-        } catch (Exception ex) {
-            BatchUtils.finishedWithError(this.importManager, batch, batch.getFolder(), BatchManager.toString(ex), Batch.State.INTERNAL_FAILED);
-            throw ex;
-        }
+                BatchUtils.finishedSuccessfully(this.importManager, batch, batch.getFolder(), null, Batch.State.INTERNAL_DONE);
+                return returnFunctionSuccess();
+            } catch (Exception ex) {
+                BatchUtils.finishedWithError(this.importManager, batch, batch.getFolder(), BatchManager.toString(ex), Batch.State.INTERNAL_FAILED);
+                throw ex;
+            }
+        });
     }
 
     @POST

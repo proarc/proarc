@@ -58,6 +58,24 @@ public class TaskFilter {
     @XmlElement(name = WorkflowModelConsts.TASK_FILTER_OWNERID)
     @JsonProperty(WorkflowModelConsts.TASK_FILTER_OWNERID)
     private List<BigDecimal> userId;
+    private BigDecimal assigneeUserId;
+    private BigDecimal assigneeGroupId;
+
+    public BigDecimal getAssigneeUserId() {
+        return assigneeUserId;
+    }
+
+    public void setAssigneeUserId(BigDecimal assigneeUserId) {
+        this.assigneeUserId = assigneeUserId;
+    }
+
+    public BigDecimal getAssigneeGroupId() {
+        return assigneeGroupId;
+    }
+
+    public void setAssigneeGroupId(BigDecimal assigneeGroupId) {
+        this.assigneeGroupId = assigneeGroupId;
+    }
     @XmlElement(name = WorkflowModelConsts.TASK_FILTER_PRIORITY)
     @JsonProperty(WorkflowModelConsts.TASK_FILTER_PRIORITY)
     private List<Integer> priority;

@@ -21,7 +21,10 @@ import cz.cas.lib.proarc.common.device.Device;
 import jakarta.xml.bind.annotation.XmlAccessType;
 import jakarta.xml.bind.annotation.XmlAccessorType;
 import jakarta.xml.bind.annotation.XmlElement;
+import java.math.BigDecimal;
 import java.sql.Timestamp;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  *
@@ -29,6 +32,43 @@ import java.sql.Timestamp;
  */
 @XmlAccessorType(XmlAccessType.NONE)
 public class JobView extends Job {
+
+    @XmlElement(name = "labelIds")
+    @JsonProperty("labelIds")
+    private final List<BigDecimal> labelIds = new ArrayList<>();
+
+    public List<BigDecimal> getLabelIds() {
+        return labelIds;
+    }
+
+    @JsonProperty("labels")
+    private final List<WorkflowLabel> labels = new ArrayList<>();
+
+    public List<WorkflowLabel> getLabels() {
+        return labels;
+    }
+
+    @JsonProperty("groupLabel")
+    private String groupLabel;
+
+    public String getGroupLabel() {
+        return groupLabel;
+    }
+
+    public void setGroupLabel(String groupLabel) {
+        this.groupLabel = groupLabel;
+    }
+
+    @JsonProperty("milestoneLabel")
+    private String milestoneLabel;
+
+    public String getMilestoneLabel() {
+        return milestoneLabel;
+    }
+
+    public void setMilestoneLabel(String milestoneLabel) {
+        this.milestoneLabel = milestoneLabel;
+    }
 
     @XmlElement(name = WorkflowModelConsts.JOB_OWNERNAME)
     @JsonProperty(WorkflowModelConsts.JOB_OWNERNAME)
@@ -82,6 +122,26 @@ public class JobView extends Job {
     @XmlElement(name = WorkflowModelConsts.JOB_TASK_LABEL)
     @JsonProperty(WorkflowModelConsts.JOB_TASK_LABEL)
     private String taskLabel;
+    @XmlElement(name = WorkflowModelConsts.JOB_NEXT_TASK_ID)
+    @JsonProperty(WorkflowModelConsts.JOB_NEXT_TASK_ID)
+    private String nextTaskId;
+    @XmlElement(name = "nextTaskRecordId")
+    @JsonProperty("nextTaskRecordId")
+    private BigDecimal nextTaskRecordId;
+    /** Assigned user of the current task identified by nextTaskRecordId. */
+    @XmlElement(name = "assigneeUserId")
+    @JsonProperty("assigneeUserId")
+    private BigDecimal assigneeUserId;
+    /** Assigned group of the current task identified by nextTaskRecordId. */
+    @XmlElement(name = "assigneeGroupId")
+    @JsonProperty("assigneeGroupId")
+    private BigDecimal assigneeGroupId;
+    @XmlElement(name = WorkflowModelConsts.JOB_NEXT_TASK_LABEL)
+    @JsonProperty(WorkflowModelConsts.JOB_NEXT_TASK_LABEL)
+    private String nextTaskLabel;
+    @XmlElement(name = WorkflowModelConsts.JOB_NEXT_TASK_HINT)
+    @JsonProperty(WorkflowModelConsts.JOB_NEXT_TASK_HINT)
+    private String nextTaskHint;
     @XmlElement(name = WorkflowModelConsts.JOB_TASK_CHANGE_DATE)
     @JsonProperty(WorkflowModelConsts.JOB_TASK_CHANGE_DATE)
     private Timestamp taskDate;
@@ -248,6 +308,91 @@ public class JobView extends Job {
 
     public void setTaskLabel(String taskLabel) {
         this.taskLabel = taskLabel;
+    }
+
+    /** The profile identifier of the completed task, matching the legacy taskName. */
+    @XmlElement(name = WorkflowModelConsts.JOB_TASK_DONE_ID)
+    @JsonProperty(WorkflowModelConsts.JOB_TASK_DONE_ID)
+    public String getTaskDoneId() {
+        return getTaskName();
+    }
+
+    @XmlElement(name = WorkflowModelConsts.JOB_TASK_DONE_LABEL)
+    @JsonProperty(WorkflowModelConsts.JOB_TASK_DONE_LABEL)
+    public String getTaskDoneLabel() {
+        return getTaskLabel();
+    }
+
+    @XmlElement(name = WorkflowModelConsts.JOB_TASK_DONE_HINT)
+    @JsonProperty(WorkflowModelConsts.JOB_TASK_DONE_HINT)
+    public String getTaskDoneHint() {
+        return getTaskDoneId() == null ? null : getTaskHint();
+    }
+
+    @XmlElement(name = WorkflowModelConsts.JOB_TASK_DONE_DATE)
+    @JsonProperty(WorkflowModelConsts.JOB_TASK_DONE_DATE)
+    public Timestamp getTaskDoneDate() {
+        return getTaskDate();
+    }
+
+    @XmlElement(name = WorkflowModelConsts.JOB_TASK_DONE_USER_ID)
+    @JsonProperty(WorkflowModelConsts.JOB_TASK_DONE_USER_ID)
+    public String getTaskDoneUserId() {
+        return getTaskUser();
+    }
+
+    @XmlElement(name = WorkflowModelConsts.JOB_TASK_DONE_USERNAME)
+    @JsonProperty(WorkflowModelConsts.JOB_TASK_DONE_USERNAME)
+    public String getTaskDoneUsername() {
+        return getTaskUsername();
+    }
+
+    public String getNextTaskId() {
+        return nextTaskId;
+    }
+
+    public void setNextTaskId(String nextTaskId) {
+        this.nextTaskId = nextTaskId;
+    }
+
+    public BigDecimal getNextTaskRecordId() {
+        return nextTaskRecordId;
+    }
+
+    public void setNextTaskRecordId(BigDecimal nextTaskRecordId) {
+        this.nextTaskRecordId = nextTaskRecordId;
+    }
+
+    public BigDecimal getAssigneeUserId() {
+        return assigneeUserId;
+    }
+
+    public void setAssigneeUserId(BigDecimal assigneeUserId) {
+        this.assigneeUserId = assigneeUserId;
+    }
+
+    public BigDecimal getAssigneeGroupId() {
+        return assigneeGroupId;
+    }
+
+    public void setAssigneeGroupId(BigDecimal assigneeGroupId) {
+        this.assigneeGroupId = assigneeGroupId;
+    }
+
+    public String getNextTaskLabel() {
+        return nextTaskLabel;
+    }
+
+    public void setNextTaskLabel(String nextTaskLabel) {
+        this.nextTaskLabel = nextTaskLabel;
+    }
+
+    public String getNextTaskHint() {
+        return nextTaskHint;
+    }
+
+    public void setNextTaskHint(String nextTaskHint) {
+        this.nextTaskHint = nextTaskHint;
     }
 
     public Timestamp getTaskDate() {

@@ -36,6 +36,34 @@ public class Job {
     private Timestamp created;
     @XmlAttribute(name = WorkflowModelConsts.JOB_ID)
     private BigDecimal id;
+    @XmlElement(name = "groupId")
+    @JsonProperty("groupId")
+    private BigDecimal groupId;
+    @XmlElement(name = "milestoneId")
+    @JsonProperty("milestoneId")
+    private BigDecimal milestoneId;
+
+    public BigDecimal getMilestoneId() {
+        return milestoneId;
+    }
+
+    public void setMilestoneId(BigDecimal milestoneId) {
+        this.milestoneId = milestoneId;
+    }
+
+    public BigDecimal getGroupId() {
+        return groupId;
+    }
+
+    public void setGroupId(BigDecimal groupId) {
+        this.groupId = groupId;
+    }
+
+    @XmlElement(name = WorkflowModelConsts.JOB_TIMESTAMP)
+    @JsonProperty(WorkflowModelConsts.JOB_TIMESTAMP)
+    public long getTimestampAsLong() {
+        return timestamp == null ? 0 : timestamp.getTime();
+    }
     @XmlElement(name = WorkflowModelConsts.JOB_FINANCED)
     @JsonProperty(WorkflowModelConsts.JOB_FINANCED)
     private String financed;

@@ -124,7 +124,7 @@ public class ProarcDatabaseV22 extends DBDatabase {
 //    }
 
     public static int upgradeToVersion23(
-            int currentSchemaVersion, ProarcDatabase schema,
+            int currentSchemaVersion, ProarcDatabaseV23 schema,
             Connection conn, EmpireConfiguration conf) throws SQLException {
         if (currentSchemaVersion < VERSION) {
             currentSchemaVersion = ProarcDatabaseV21.upgradeToVersion22(currentSchemaVersion, conn, conf);
