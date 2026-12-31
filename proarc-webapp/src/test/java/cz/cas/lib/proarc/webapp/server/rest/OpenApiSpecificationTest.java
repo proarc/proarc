@@ -293,8 +293,8 @@ class OpenApiSpecificationTest {
         assertEquals("../rest/v2", spec.getJSONArray("servers").getJSONObject(0).getString("url"));
 
         JSONObject paths = spec.getJSONObject("paths");
-        assertEquals(189, paths.length());
-        assertEquals(229, countOperations(paths));
+        assertEquals(208, paths.length());
+        assertEquals(267, countOperations(paths));
         assertTrue(paths.has("/authorities"));
         assertTrue(paths.has("/bibliographies/query"));
         assertTrue(paths.has("/device"));
@@ -845,7 +845,7 @@ class OpenApiSpecificationTest {
             assertTrue(pathOperationCount > 0, path);
         }
 
-        assertEquals(229, operationCount);
+        assertEquals(267, operationCount);
         assertTrue(responseCount > operationCount);
     }
 
